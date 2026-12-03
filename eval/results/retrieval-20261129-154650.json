@@ -1,0 +1,786 @@
+{
+  "settings": {
+    "ollama_host": "http://localhost:11434",
+    "llm_model": "qwen2.5:7b-instruct",
+    "embed_model": "nomic-embed-text",
+    "embed_batch_size": "32",
+    "request_timeout_s": "120.0",
+    "docs_dir": "data/raw",
+    "chroma_dir": "data/chroma",
+    "collection": "docs",
+    "chunk_size": "800",
+    "chunk_overlap": "150",
+    "top_k": "5",
+    "min_similarity": "0.35",
+    "temperature": "0.1"
+  },
+  "hit_at_k": {
+    "1": 0.6086956521739131,
+    "3": 0.782608695652174,
+    "5": 0.8695652173913043,
+    "10": 0.9347826086956522
+  },
+  "mrr": 0.7117969289164942,
+  "latency_ms": 22.636058822493343,
+  "rows": [
+    {
+      "id": "dep-01",
+      "category": "fact_lookup",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.7296,
+      "top_citations": [
+        "bayview_department_directory.txt",
+        "bayview_member_policy_handbook.txt",
+        "bayview_department_directory.txt"
+      ]
+    },
+    {
+      "id": "dep-02",
+      "category": "fact_lookup",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.715,
+      "top_citations": [
+        "bayview_department_directory.txt",
+        "bayview_member_policy_handbook.txt",
+        "bayview_member_policy_handbook.txt"
+      ]
+    },
+    {
+      "id": "dep-03",
+      "category": "fact_lookup",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.7698,
+      "top_citations": [
+        "bayview_department_directory.txt",
+        "bayview_department_directory.txt",
+        "bayview_department_directory.txt"
+      ]
+    },
+    {
+      "id": "dep-04",
+      "category": "fact_lookup",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.7155,
+      "top_citations": [
+        "bayview_department_directory.txt",
+        "bayview_medical_plans_guide.pdf, p.2",
+        "bayview_medical_plans_guide.pdf, p.5"
+      ]
+    },
+    {
+      "id": "dep-05",
+      "category": "fact_lookup",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.752,
+      "top_citations": [
+        "bayview_department_directory.txt",
+        "bayview_member_policy_handbook.txt",
+        "bayview_medical_plans_guide.pdf, p.1"
+      ]
+    },
+    {
+      "id": "pol-01",
+      "category": "policy_rule",
+      "answerable": true,
+      "evidence_ranks": [
+        2
+      ],
+      "rank": 2,
+      "top_score": 0.7892,
+      "top_citations": [
+        "bayview_member_policy_handbook.txt",
+        "bayview_member_policy_handbook.txt",
+        "bayview_member_policy_handbook.txt"
+      ]
+    },
+    {
+      "id": "pol-02",
+      "category": "policy_rule",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.8368,
+      "top_citations": [
+        "bayview_member_policy_handbook.txt",
+        "bayview_member_policy_handbook.txt",
+        "bayview_member_policy_records.txt"
+      ]
+    },
+    {
+      "id": "pol-03",
+      "category": "policy_rule",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.8223,
+      "top_citations": [
+        "bayview_member_policy_handbook.txt",
+        "bayview_medical_plans_guide.pdf, p.5",
+        "bayview_medical_plans_guide.pdf, p.8"
+      ]
+    },
+    {
+      "id": "pol-04",
+      "category": "policy_rule",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.7342,
+      "top_citations": [
+        "bayview_member_policy_handbook.txt",
+        "bayview_member_policy_handbook.txt",
+        "bayview_member_policy_handbook.txt"
+      ]
+    },
+    {
+      "id": "pol-05",
+      "category": "fact_lookup",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.7581,
+      "top_citations": [
+        "bayview_member_policy_handbook.txt",
+        "bayview_member_policy_handbook.txt",
+        "bayview_member_policy_handbook.txt"
+      ]
+    },
+    {
+      "id": "pol-06",
+      "category": "policy_rule",
+      "answerable": true,
+      "evidence_ranks": [
+        3
+      ],
+      "rank": 3,
+      "top_score": 0.7825,
+      "top_citations": [
+        "bayview_member_policy_records.txt",
+        "bayview_medical_plans_guide.pdf, p.8",
+        "bayview_member_policy_handbook.txt"
+      ]
+    },
+    {
+      "id": "pol-07",
+      "category": "policy_rule",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.822,
+      "top_citations": [
+        "bayview_member_policy_handbook.txt",
+        "bayview_member_policy_handbook.txt",
+        "bayview_member_policy_handbook.txt"
+      ]
+    },
+    {
+      "id": "pol-08",
+      "category": "policy_rule",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.8224,
+      "top_citations": [
+        "bayview_member_policy_handbook.txt",
+        "bayview_member_policy_handbook.txt",
+        "bayview_medical_plans_guide.pdf, p.17"
+      ]
+    },
+    {
+      "id": "med-01",
+      "category": "table_lookup",
+      "answerable": true,
+      "evidence_ranks": [
+        2
+      ],
+      "rank": 2,
+      "top_score": 0.769,
+      "top_citations": [
+        "bayview_medical_plans_guide.pdf, p.8",
+        "bayview_medical_plans_guide.pdf, p.2",
+        "bayview_medical_plans_guide.pdf, p.22"
+      ]
+    },
+    {
+      "id": "med-02",
+      "category": "table_lookup",
+      "answerable": true,
+      "evidence_ranks": [
+        3
+      ],
+      "rank": 3,
+      "top_score": 0.8177,
+      "top_citations": [
+        "bayview_medical_plans_guide.pdf, p.10",
+        "bayview_medical_plans_guide.pdf, p.13",
+        "bayview_medical_plans_guide.pdf, p.10"
+      ]
+    },
+    {
+      "id": "med-03",
+      "category": "fact_lookup",
+      "answerable": true,
+      "evidence_ranks": [
+        4
+      ],
+      "rank": 4,
+      "top_score": 0.7617,
+      "top_citations": [
+        "bayview_provider_directory.txt",
+        "bayview_medical_plans_guide.pdf, p.6",
+        "bayview_medical_plans_guide.pdf, p.20"
+      ]
+    },
+    {
+      "id": "med-04",
+      "category": "table_lookup",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.7826,
+      "top_citations": [
+        "bayview_medical_plans_guide.pdf, p.5",
+        "bayview_medical_plans_guide.pdf, p.5",
+        "bayview_medical_plans_guide.pdf, p.8"
+      ]
+    },
+    {
+      "id": "med-05",
+      "category": "table_lookup",
+      "answerable": true,
+      "evidence_ranks": [
+        12
+      ],
+      "rank": 12,
+      "top_score": 0.7218,
+      "top_citations": [
+        "bayview_medical_plans_guide.pdf, p.2",
+        "bayview_medical_plans_guide.pdf, p.10",
+        "bayview_medical_plans_guide.pdf, p.13"
+      ]
+    },
+    {
+      "id": "med-06",
+      "category": "fact_lookup",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.8173,
+      "top_citations": [
+        "bayview_medical_plans_guide.pdf, p.16",
+        "bayview_medical_plans_guide.pdf, p.2",
+        "bayview_medical_plans_guide.pdf, p.16"
+      ]
+    },
+    {
+      "id": "med-07",
+      "category": "policy_rule",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.8063,
+      "top_citations": [
+        "bayview_medical_plans_guide.pdf, p.21",
+        "bayview_member_policy_handbook.txt",
+        "bayview_medical_plans_guide.pdf, p.2"
+      ]
+    },
+    {
+      "id": "med-08",
+      "category": "policy_rule",
+      "answerable": true,
+      "evidence_ranks": [
+        3
+      ],
+      "rank": 3,
+      "top_score": 0.7102,
+      "top_citations": [
+        "bayview_medical_plans_guide.pdf, p.21",
+        "bayview_medical_plans_guide.pdf, p.9",
+        "bayview_medical_plans_guide.pdf, p.5"
+      ]
+    },
+    {
+      "id": "med-09",
+      "category": "calculation",
+      "answerable": true,
+      "evidence_ranks": [
+        3
+      ],
+      "rank": 3,
+      "top_score": 0.759,
+      "top_citations": [
+        "bayview_medical_plans_guide.pdf, p.21",
+        "bayview_medical_plans_guide.pdf, p.21",
+        "bayview_medical_plans_guide.pdf, p.22"
+      ]
+    },
+    {
+      "id": "den-01",
+      "category": "fact_lookup",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.8487,
+      "top_citations": [
+        "bayview_dental_plans_guide.pdf, p.5",
+        "bayview_dental_plans_guide.pdf, p.5",
+        "bayview_dental_plans_guide.pdf, p.3"
+      ]
+    },
+    {
+      "id": "den-02",
+      "category": "table_lookup",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.8571,
+      "top_citations": [
+        "bayview_dental_plans_guide.pdf, p.2",
+        "bayview_dental_plans_guide.pdf, p.3",
+        "bayview_dental_plans_guide.pdf, p.5"
+      ]
+    },
+    {
+      "id": "den-03",
+      "category": "table_lookup",
+      "answerable": true,
+      "evidence_ranks": [
+        3
+      ],
+      "rank": 3,
+      "top_score": 0.8087,
+      "top_citations": [
+        "bayview_dental_plans_guide.pdf, p.4",
+        "bayview_dental_plans_guide.pdf, p.1",
+        "bayview_dental_plans_guide.pdf, p.4"
+      ]
+    },
+    {
+      "id": "den-04",
+      "category": "policy_rule",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.7154,
+      "top_citations": [
+        "bayview_dental_plans_guide.pdf, p.5",
+        "bayview_dental_plans_guide.pdf, p.3",
+        "bayview_dental_plans_guide.pdf, p.5"
+      ]
+    },
+    {
+      "id": "den-05",
+      "category": "policy_rule",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.7772,
+      "top_citations": [
+        "bayview_dental_plans_guide.pdf, p.6",
+        "bayview_dental_plans_guide.pdf, p.1",
+        "bayview_dental_plans_guide.pdf, p.4"
+      ]
+    },
+    {
+      "id": "vis-01",
+      "category": "fact_lookup",
+      "answerable": true,
+      "evidence_ranks": [
+        2
+      ],
+      "rank": 2,
+      "top_score": 0.8177,
+      "top_citations": [
+        "bayview_vision_plans_guide.pdf, p.3",
+        "bayview_vision_plans_guide.pdf, p.3",
+        "bayview_vision_plans_guide.pdf, p.3"
+      ]
+    },
+    {
+      "id": "vis-02",
+      "category": "fact_lookup",
+      "answerable": true,
+      "evidence_ranks": [
+        4
+      ],
+      "rank": 4,
+      "top_score": 0.7579,
+      "top_citations": [
+        "bayview_vision_plans_guide.pdf, p.2",
+        "bayview_vision_plans_guide.pdf, p.3",
+        "bayview_vision_plans_guide.pdf, p.4"
+      ]
+    },
+    {
+      "id": "vis-03",
+      "category": "table_lookup",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.7705,
+      "top_citations": [
+        "bayview_vision_plans_guide.pdf, p.3",
+        "bayview_vision_plans_guide.pdf, p.2",
+        "bayview_vision_plans_guide.pdf, p.3"
+      ]
+    },
+    {
+      "id": "prv-01",
+      "category": "fact_lookup",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.6946,
+      "top_citations": [
+        "bayview_provider_directory.txt",
+        "bayview_provider_directory.txt",
+        "bayview_medical_plans_guide.pdf, p.5"
+      ]
+    },
+    {
+      "id": "prv-02",
+      "category": "fact_lookup",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.6729,
+      "top_citations": [
+        "bayview_provider_directory.txt",
+        "bayview_provider_directory.txt",
+        "bayview_member_policy_records.txt"
+      ]
+    },
+    {
+      "id": "prv-03",
+      "category": "fact_lookup",
+      "answerable": true,
+      "evidence_ranks": [
+        5
+      ],
+      "rank": 5,
+      "top_score": 0.6866,
+      "top_citations": [
+        "bayview_provider_directory.txt",
+        "bayview_provider_directory.txt",
+        "bayview_provider_directory.txt"
+      ]
+    },
+    {
+      "id": "prv-04",
+      "category": "fact_lookup",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.8,
+      "top_citations": [
+        "bayview_provider_directory.txt",
+        "bayview_department_directory.txt",
+        "bayview_provider_directory.txt"
+      ]
+    },
+    {
+      "id": "rec-01",
+      "category": "member_record",
+      "answerable": true,
+      "evidence_ranks": [
+        16
+      ],
+      "rank": 16,
+      "top_score": 0.722,
+      "top_citations": [
+        "bayview_medical_plans_guide.pdf, p.13",
+        "bayview_medical_plans_guide.pdf, p.2",
+        "bayview_member_policy_records.txt"
+      ]
+    },
+    {
+      "id": "rec-02",
+      "category": "member_record",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.7326,
+      "top_citations": [
+        "bayview_member_policy_records.txt",
+        "bayview_member_policy_records.txt",
+        "bayview_member_policy_records.txt"
+      ]
+    },
+    {
+      "id": "rec-03",
+      "category": "member_record",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.719,
+      "top_citations": [
+        "bayview_member_policy_records.txt",
+        "bayview_member_policy_handbook.txt",
+        "bayview_member_policy_records.txt"
+      ]
+    },
+    {
+      "id": "rec-04",
+      "category": "member_record",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.773,
+      "top_citations": [
+        "bayview_member_policy_records.txt",
+        "bayview_member_policy_records.txt",
+        "bayview_member_policy_records.txt"
+      ]
+    },
+    {
+      "id": "rec-05",
+      "category": "member_record",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.7355,
+      "top_citations": [
+        "bayview_member_policy_records.txt",
+        "bayview_member_policy_records.txt",
+        "bayview_member_policy_records.txt"
+      ]
+    },
+    {
+      "id": "rec-06",
+      "category": "member_record",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.8457,
+      "top_citations": [
+        "bayview_member_policy_records.txt",
+        "bayview_member_policy_records.txt",
+        "bayview_member_policy_records.txt"
+      ]
+    },
+    {
+      "id": "rec-07",
+      "category": "member_record",
+      "answerable": true,
+      "evidence_ranks": [
+        1
+      ],
+      "rank": 1,
+      "top_score": 0.7062,
+      "top_citations": [
+        "bayview_member_policy_records.txt",
+        "bayview_member_policy_records.txt",
+        "bayview_member_policy_records.txt"
+      ]
+    },
+    {
+      "id": "rec-08",
+      "category": "member_record",
+      "answerable": true,
+      "evidence_ranks": [
+        12
+      ],
+      "rank": 12,
+      "top_score": 0.7069,
+      "top_citations": [
+        "bayview_medical_plans_guide.pdf, p.2",
+        "bayview_member_policy_records.txt",
+        "bayview_medical_plans_guide.pdf, p.22"
+      ]
+    },
+    {
+      "id": "mul-01",
+      "category": "multi_doc",
+      "answerable": true,
+      "evidence_ranks": [
+        5,
+        9
+      ],
+      "rank": 9,
+      "top_score": 0.7728,
+      "top_citations": [
+        "bayview_member_policy_records.txt",
+        "bayview_member_policy_records.txt",
+        "bayview_member_policy_records.txt"
+      ]
+    },
+    {
+      "id": "mul-02",
+      "category": "multi_doc",
+      "answerable": true,
+      "evidence_ranks": [
+        4,
+        1
+      ],
+      "rank": 4,
+      "top_score": 0.7044,
+      "top_citations": [
+        "bayview_provider_directory.txt",
+        "bayview_member_policy_records.txt",
+        "bayview_member_policy_records.txt"
+      ]
+    },
+    {
+      "id": "mul-03",
+      "category": "multi_doc",
+      "answerable": true,
+      "evidence_ranks": [
+        4,
+        7
+      ],
+      "rank": 7,
+      "top_score": 0.6349,
+      "top_citations": [
+        "bayview_member_policy_records.txt",
+        "bayview_member_policy_records.txt",
+        "bayview_member_policy_records.txt"
+      ]
+    },
+    {
+      "id": "mul-04",
+      "category": "multi_doc",
+      "answerable": true,
+      "evidence_ranks": [
+        1,
+        7
+      ],
+      "rank": 7,
+      "top_score": 0.7425,
+      "top_citations": [
+        "bayview_member_policy_records.txt",
+        "bayview_member_policy_records.txt",
+        "bayview_member_policy_handbook.txt"
+      ]
+    },
+    {
+      "id": "una-01",
+      "category": "unanswerable",
+      "answerable": false,
+      "evidence_ranks": [],
+      "rank": null,
+      "top_score": 0.7312,
+      "top_citations": [
+        "bayview_member_policy_handbook.txt",
+        "bayview_department_directory.txt",
+        "bayview_medical_plans_guide.pdf, p.1"
+      ]
+    },
+    {
+      "id": "una-02",
+      "category": "unanswerable",
+      "answerable": false,
+      "evidence_ranks": [],
+      "rank": null,
+      "top_score": 0.7443,
+      "top_citations": [
+        "bayview_medical_plans_guide.pdf, p.13",
+        "bayview_medical_plans_guide.pdf, p.2",
+        "bayview_member_policy_records.txt"
+      ]
+    },
+    {
+      "id": "una-03",
+      "category": "unanswerable",
+      "answerable": false,
+      "evidence_ranks": [],
+      "rank": null,
+      "top_score": 0.7445,
+      "top_citations": [
+        "bayview_department_directory.txt",
+        "bayview_provider_directory.txt",
+        "bayview_department_directory.txt"
+      ]
+    },
+    {
+      "id": "una-04",
+      "category": "unanswerable",
+      "answerable": false,
+      "evidence_ranks": [],
+      "rank": null,
+      "top_score": 0.7474,
+      "top_citations": [
+        "bayview_medical_plans_guide.pdf, p.10",
+        "bayview_medical_plans_guide.pdf, p.2",
+        "bayview_medical_plans_guide.pdf, p.1"
+      ]
+    },
+    {
+      "id": "una-05",
+      "category": "unanswerable",
+      "answerable": false,
+      "evidence_ranks": [],
+      "rank": null,
+      "top_score": 0.6446,
+      "top_citations": [
+        "bayview_member_policy_handbook.txt",
+        "bayview_provider_directory.txt",
+        "bayview_provider_directory.txt"
+      ]
+    }
+  ]
+}

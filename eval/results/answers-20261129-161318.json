@@ -1,0 +1,669 @@
+{
+  "label": "baseline prompt v1, top_k 8",
+  "settings": {
+    "ollama_host": "http://localhost:11434",
+    "llm_model": "qwen2.5:7b-instruct",
+    "embed_model": "nomic-embed-text",
+    "embed_batch_size": "32",
+    "request_timeout_s": "120.0",
+    "docs_dir": "data/raw",
+    "chroma_dir": "data/chroma",
+    "collection": "docs",
+    "chunk_size": "800",
+    "chunk_overlap": "150",
+    "top_k": "8",
+    "min_similarity": "0.55",
+    "temperature": "0.1",
+    "llm_num_ctx": "8192",
+    "max_answer_tokens": "512",
+    "domain": "Bayview Shield Health Plans documents",
+    "system_prompt_file": "None"
+  },
+  "verdicts": {
+    "correct": 38,
+    "wrong": 6,
+    "false_refusal": 6,
+    "hedged": 1
+  },
+  "rows": [
+    {
+      "id": "dep-01",
+      "category": "fact_lookup",
+      "verdict": "correct",
+      "answer": "The phone number for Claims Services is 1.800.555.0155. This information is provided in passage [1].",
+      "cited": [
+        "bayview_department_directory.txt"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 9.36
+    },
+    {
+      "id": "dep-02",
+      "category": "fact_lookup",
+      "verdict": "correct",
+      "answer": "Brian Choi heads the Enrollment and Eligibility Services department. This information is stated in passage [1].",
+      "cited": [
+        "bayview_department_directory.txt"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 9.35
+    },
+    {
+      "id": "dep-03",
+      "category": "fact_lookup",
+      "verdict": "correct",
+      "answer": "Based on passage [1], in January, which falls within the period from October 1 to March 31, Member Services hours extend to 8:00 AM to 8:00 PM seven days a week. [1]",
+      "cited": [
+        "bayview_department_directory.txt"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 10.72
+    },
+    {
+      "id": "dep-04",
+      "category": "fact_lookup",
+      "verdict": "correct",
+      "answer": "According to the information provided in passage [1], an adult can earn up to $300 per plan year through the Bayview Rewards program by completing an annual physical ($100), a health assessment ($50), a flu shot ($50), and 3 health coaching sessions ($100). [1]",
+      "cited": [
+        "bayview_department_directory.txt"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 12.66
+    },
+    {
+      "id": "dep-05",
+      "category": "fact_lookup",
+      "verdict": "correct",
+      "answer": "Bayview Shield Health Plans is closed on Patriots Day in 2026, as stated in passage [1]. According to the passage, Patriots Day is on April 20, 2026, and Bayview Shield Health Plans is closed on this date along with other specified holidays.\n\n[1]",
+      "cited": [
+        "bayview_department_directory.txt"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 9.86
+    },
+    {
+      "id": "pol-01",
+      "category": "policy_rule",
+      "verdict": "correct",
+      "answer": "According to passage [2], you have 180 days from the date on the denial notice or Explanation of Benefits (EOB) to file an internal appeal. [2]",
+      "cited": [
+        "bayview_member_policy_handbook.txt"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 10.48
+    },
+    {
+      "id": "pol-02",
+      "category": "policy_rule",
+      "verdict": "correct",
+      "answer": "The premium grace period for direct pay members is 31 days, as stated in [1]. During this period, coverage remains active but claims are pended and not paid until the premium is received. If the full premium is not received by the end of the grace period, coverage ends retroactively to the last day of the last month that was paid in full, and pended claims are denied. [1][2]",
+      "cited": [
+        "bayview_member_policy_handbook.txt",
+        "bayview_member_policy_handbook.txt"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 14.77
+    },
+    {
+      "id": "pol-03",
+      "category": "policy_rule",
+      "verdict": "correct",
+      "answer": "An HMO specialist referral is valid for 90 days or 6 visits, whichever comes first. This information is supported by [1] and [2].",
+      "cited": [
+        "bayview_member_policy_handbook.txt",
+        "bayview_medical_plans_guide.pdf, p.5"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 10.75
+    },
+    {
+      "id": "pol-04",
+      "category": "policy_rule",
+      "verdict": "correct",
+      "answer": "According to [1], children can stay on a parent's plan up to age 26, regardless of marital status, student status, financial dependency, or where they live. This includes biological children, adopted children, stepchildren, foster children, and children under legal guardianship. [1]",
+      "cited": [
+        "bayview_member_policy_handbook.txt"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 10.9
+    },
+    {
+      "id": "pol-05",
+      "category": "fact_lookup",
+      "verdict": "correct",
+      "answer": "EOB denial code D03 means \"No valid referral on file (HMO plans)\" [1].",
+      "cited": [
+        "bayview_member_policy_handbook.txt"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 13.11
+    },
+    {
+      "id": "pol-06",
+      "category": "policy_rule",
+      "verdict": "correct",
+      "answer": "The COBRA coverage cost is 102% of the full monthly premium shown in the plan guides [1][5][7]. For the Premier Platinum PPO plan, the individual monthly premium is $735, and the spouse or domestic partner premium is $906 [8]. Therefore, the COBRA monthly premium for the individual is $749.70 (102% of $735) plus $49.98 (102% of $49 for dental) totaling $799.68 [1]. This is compared to the regular monthly premium of $735 for the individual and $906 for the employee plus spouse or domestic partner [8].",
+      "cited": [
+        "bayview_member_policy_records.txt",
+        "bayview_medical_plans_guide.pdf, p.5",
+        "bayview_medical_plans_guide.pdf, p.2",
+        "bayview_medical_plans_guide.pdf, p.1"
+      ],
+      "cites_evidence": false,
+      "off_topic": false,
+      "latency_s": 31.39
+    },
+    {
+      "id": "pol-07",
+      "category": "policy_rule",
+      "verdict": "wrong",
+      "answer": "There is a fee for external review, but it is waived for financial hardship. The member has 4 months from the final internal appeal decision to request an external review. [1]",
+      "cited": [
+        "bayview_member_policy_handbook.txt"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 15.36
+    },
+    {
+      "id": "pol-08",
+      "category": "policy_rule",
+      "verdict": "correct",
+      "answer": "The penalty for not obtaining prior authorization for an out of network service on a PPO plan is a 50% reduction in benefits, up to a maximum penalty of $2,500 per admission or procedure. This is stated in [1].",
+      "cited": [
+        "bayview_member_policy_handbook.txt"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 16.0
+    },
+    {
+      "id": "med-01",
+      "category": "table_lookup",
+      "verdict": "correct",
+      "answer": "The monthly family premium for the Value Silver HMO is $1,236. This can be found in passage [2], which states the cost for \"Employee plus spouse or domestic partner\" as $906 and for \"Employee plus child(ren)\" as $783, and for \"Family\" as $1,236.",
+      "cited": [
+        "bayview_medical_plans_guide.pdf, p.2"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 21.55
+    },
+    {
+      "id": "med-02",
+      "category": "table_lookup",
+      "verdict": "wrong",
+      "answer": "The in network deductible for the Choice Gold PPO is $250 for an individual and $500 for a family, as stated in passage [3].",
+      "cited": [
+        "bayview_medical_plans_guide.pdf, p.10"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 17.25
+    },
+    {
+      "id": "med-03",
+      "category": "fact_lookup",
+      "verdict": "correct",
+      "answer": "The Premier Platinum PPO is the only plan that covers acupuncture. According to passage [3], \"Choice Gold PPO Acupuncture\" is excluded, and passage [4] states, \"Only medical plan that covers acupuncture (12 visits per year).\" [6] also notes that acupuncture is covered only on the Premier Platinum PPO.",
+      "cited": [
+        "bayview_medical_plans_guide.pdf, p.20",
+        "bayview_medical_plans_guide.pdf, p.13",
+        "bayview_provider_directory.txt"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 18.7
+    },
+    {
+      "id": "med-04",
+      "category": "table_lookup",
+      "verdict": "correct",
+      "answer": "The specialist visit copay on the Essential Bronze HMO is $100 [1][5].",
+      "cited": [
+        "bayview_medical_plans_guide.pdf, p.5",
+        "bayview_medical_plans_guide.pdf, p.10"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 13.89
+    },
+    {
+      "id": "med-05",
+      "category": "table_lookup",
+      "verdict": "false_refusal",
+      "answer": "I don't know based on the provided documents. The documents do contain information about prescription drug tiers and copays for various plans [4], but they do not specify the cost for Tier 4 specialty drugs on the Choice Gold PPO.",
+      "cited": [
+        "bayview_medical_plans_guide.pdf, p.19"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 5.62
+    },
+    {
+      "id": "med-06",
+      "category": "fact_lookup",
+      "verdict": "correct",
+      "answer": "The 2026 HSA contribution limit for family coverage is $8,550 [1].",
+      "cited": [
+        "bayview_medical_plans_guide.pdf, p.16"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 13.37
+    },
+    {
+      "id": "med-07",
+      "category": "policy_rule",
+      "verdict": "correct",
+      "answer": "No, monthly premiums do not count toward the out of pocket maximum. According to passage [1], \"What does not count toward the out of pocket maximum\" includes \"Monthly premiums and the tobacco surcharge\" [1].",
+      "cited": [
+        "bayview_medical_plans_guide.pdf, p.21"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 15.93
+    },
+    {
+      "id": "med-08",
+      "category": "policy_rule",
+      "verdict": "correct",
+      "answer": "Yes, you still pay the ER copay if you are admitted to the hospital, but it is waived under certain conditions. According to passage [3], for the Gold plan, the ER copay is $100, and passage [4] states the same for the Silver plan. Passage [6] also mentions the $200 copay for the Emergency room for the Platinum plan. In all cases, the copay is waived if you are admitted as an inpatient within 24 hours after the ER visit [3][4][6].",
+      "cited": [
+        "bayview_medical_plans_guide.pdf, p.5",
+        "bayview_medical_plans_guide.pdf, p.10",
+        "bayview_medical_plans_guide.pdf, p.13"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 24.39
+    },
+    {
+      "id": "med-09",
+      "category": "calculation",
+      "verdict": "wrong",
+      "answer": "The member pays $2,625 for a three day inpatient hospital stay with a $24,000 allowed amount on Choice Gold PPO (individual, nothing paid earlier). This is calculated as follows:\n\n- Deductible: $250\n- Coinsurance: 10% of $24,000 = $2,400\n- Total: $250 + $2,400 = $2,625 [3] [4]",
+      "cited": [
+        "bayview_medical_plans_guide.pdf, p.22",
+        "bayview_medical_plans_guide.pdf, p.10"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 24.34
+    },
+    {
+      "id": "den-01",
+      "category": "fact_lookup",
+      "verdict": "correct",
+      "answer": "The lifetime orthodontic maximum on the Dental Ortho Plus PPO is $2,500 per person [1].",
+      "cited": [
+        "bayview_dental_plans_guide.pdf, p.5"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 15.63
+    },
+    {
+      "id": "den-02",
+      "category": "table_lookup",
+      "verdict": "correct",
+      "answer": "The waiting period for major dental services on the Dental Standard PPO is 12 months, unless waived for prior coverage [5].",
+      "cited": [
+        "bayview_dental_plans_guide.pdf, p.2"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 14.53
+    },
+    {
+      "id": "den-03",
+      "category": "table_lookup",
+      "verdict": "correct",
+      "answer": "The copay for a molar root canal on the Dental Copay DHMO is $350. This information can be found in passage [3], which lists the copay for a root canal, molar as $350.",
+      "cited": [
+        "bayview_dental_plans_guide.pdf, p.4"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 18.86
+    },
+    {
+      "id": "den-04",
+      "category": "policy_rule",
+      "verdict": "correct",
+      "answer": "The Rollover Max feature on the Dental Premier PPO works as follows: if a member uses less than $750 in claims in a plan year, $350 is added to next year's annual maximum. This rollover can build up to $1,000. [1][8]",
+      "cited": [
+        "bayview_dental_plans_guide.pdf, p.5",
+        "bayview_dental_plans_guide.pdf, p.2"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 20.67
+    },
+    {
+      "id": "den-05",
+      "category": "policy_rule",
+      "verdict": "false_refusal",
+      "answer": "I don't know based on the provided documents. The passages do contain information about covered services, but teeth whitening is not mentioned in any of the dental plan descriptions or covered procedures. [1] lists covered services, but teeth whitening is not included.",
+      "cited": [
+        "bayview_dental_plans_guide.pdf, p.6"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 19.0
+    },
+    {
+      "id": "vis-01",
+      "category": "fact_lookup",
+      "verdict": "correct",
+      "answer": "The frame allowance on Vision Plus is $175, and it can be used every 12 months. [1][6]",
+      "cited": [
+        "bayview_vision_plans_guide.pdf, p.3",
+        "bayview_vision_plans_guide.pdf, p.1"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 15.77
+    },
+    {
+      "id": "vis-02",
+      "category": "fact_lookup",
+      "verdict": "wrong",
+      "answer": "Vision Premier offers a one-time $500 LASIK allowance [1][6].",
+      "cited": [
+        "bayview_vision_plans_guide.pdf, p.2",
+        "bayview_vision_plans_guide.pdf, p.1"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 14.4
+    },
+    {
+      "id": "vis-03",
+      "category": "table_lookup",
+      "verdict": "false_refusal",
+      "answer": "I don't know based on the provided documents. The documents discuss copays and benefits within network, but do not specify out of network reimbursement amounts for an eye exam under the Vision Essentials plan [3][6].",
+      "cited": [
+        "bayview_vision_plans_guide.pdf, p.3",
+        "bayview_vision_plans_guide.pdf, p.4"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 18.24
+    },
+    {
+      "id": "prv-01",
+      "category": "fact_lookup",
+      "verdict": "wrong",
+      "answer": "Based on the information provided in [1] and [2], an HMO member cannot use Charles River General Hospital for non-emergency services. According to [1], Charles River General Hospital is listed as \"Choice only\" and is not in the Bayview Select Network. For HMO members, services outside the Bayview Select Network are not covered except for emergencies and urgent care outside the service area [2]. Therefore, an HMO member cannot use Charles River General Hospital for non-emergency services.",
+      "cited": [
+        "bayview_provider_directory.txt",
+        "bayview_provider_directory.txt"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 24.17
+    },
+    {
+      "id": "prv-02",
+      "category": "fact_lookup",
+      "verdict": "wrong",
+      "answer": "Dr. Grace Liang speaks English and Mandarin. This information is supported by passage [1].",
+      "cited": [
+        "bayview_provider_directory.txt"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 18.74
+    },
+    {
+      "id": "prv-03",
+      "category": "fact_lookup",
+      "verdict": "false_refusal",
+      "answer": "I don't know based on the provided documents. The passages do contain information about Dr. Rajesh Menon's practice, but they do not specify whether he is accepting new patients [8].",
+      "cited": [
+        "bayview_member_policy_records.txt"
+      ],
+      "cites_evidence": false,
+      "off_topic": false,
+      "latency_s": 22.53
+    },
+    {
+      "id": "prv-04",
+      "category": "fact_lookup",
+      "verdict": "correct",
+      "answer": "Based on the information provided in passage [1], Dr. Carlos Mendes, DDS, is an orthodontist who is in the Bayview Dental PPO network, but there is no explicit mention of him being in the Bayview Dental HMO network. Passage [4] lists Dr. William Park, DDS, as an orthodontist in the Bayview Dental PPO and Bayview Dental HMO networks, making him the orthodontist in the Bayview Dental HMO network according to the given documents. [1][4]",
+      "cited": [
+        "bayview_provider_directory.txt",
+        "bayview_provider_directory.txt"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 27.98
+    },
+    {
+      "id": "rec-01",
+      "category": "member_record",
+      "verdict": "false_refusal",
+      "answer": "I don't know based on the provided documents. [3] mentions the in network deductible for member M100457 (Daniel Okafor), but not for M100234. The passages do contain information about deductibles for other members, but not for M100234.",
+      "cited": [
+        "bayview_member_policy_records.txt"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 24.04
+    },
+    {
+      "id": "rec-02",
+      "category": "member_record",
+      "verdict": "correct",
+      "answer": "According to passage [1], Priya Natarajan's next frame allowance is available March 12, 2027. [1]",
+      "cited": [
+        "bayview_member_policy_records.txt"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 3.84
+    },
+    {
+      "id": "rec-03",
+      "category": "member_record",
+      "verdict": "correct",
+      "answer": "According to passage [1], the decision on Kevin Liu's appeal (Appeal ID: AP2611102) is due by January 9, 2027 (60 calendar days) from the date the appeal was filed on November 10, 2026. [1]",
+      "cited": [
+        "bayview_member_policy_records.txt"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 22.11
+    },
+    {
+      "id": "rec-04",
+      "category": "member_record",
+      "verdict": "correct",
+      "answer": "Lily Okafor has a $2,500 lifetime orthodontic maximum benefit. As of November 2026, she has paid $1,171.91 towards this benefit. Therefore, the remaining orthodontic benefit is:\n\n\\[ \\$2,500 - \\$1,171.91 = \\$1,328.09 \\]\n\nThis calculation is based on the information provided in passage [1].",
+      "cited": [
+        "bayview_member_policy_records.txt"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 26.11
+    },
+    {
+      "id": "rec-05",
+      "category": "member_record",
+      "verdict": "correct",
+      "answer": "Thomas Brennan's grace period ends on December 2, 2026 [1][4]. If he does not pay by this date, his coverage will end retroactively on October 31, 2026, and any pended claims will be denied with reason code D08 [1][4].",
+      "cited": [
+        "bayview_member_policy_records.txt",
+        "bayview_member_policy_handbook.txt"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 21.52
+    },
+    {
+      "id": "rec-06",
+      "category": "member_record",
+      "verdict": "correct",
+      "answer": "Aisha Rahman's current HSA balance is $1,942.50, as stated in passage [1].",
+      "cited": [
+        "bayview_member_policy_records.txt"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 20.04
+    },
+    {
+      "id": "rec-07",
+      "category": "member_record",
+      "verdict": "correct",
+      "answer": "Sofia Rossi's specialty drug prior authorization was denied because she must first try a Tier 2 topical for 30 days before being approved for the Tier 4 specialty drug (dermatology biologic). This requirement is stated in the passage [1], which shows the denial and specifies the step therapy requirement. [1]",
+      "cited": [
+        "bayview_member_policy_records.txt"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 21.24
+    },
+    {
+      "id": "rec-08",
+      "category": "member_record",
+      "verdict": "false_refusal",
+      "answer": "I don't know based on the provided documents. The passages do contain information about out of pocket maximums and accumulators, but they do not provide details about a member with the ID M100234. The passages do contain information about members M100457 and M101902, but neither of these members' out of pocket costs are detailed enough to determine how much has been paid toward the out of pocket maximum.",
+      "cited": [],
+      "cites_evidence": false,
+      "off_topic": false,
+      "latency_s": 25.43
+    },
+    {
+      "id": "mul-01",
+      "category": "multi_doc",
+      "verdict": "correct",
+      "answer": "Based on the information provided in [2], Priya Natarajan would pay a copay of $70 for a specialist visit. This is evident from the claim C2605190, where the member paid $70 copay for a specialist visit with Dr. Claire Dubois [2].",
+      "cited": [
+        "bayview_member_policy_records.txt"
+      ],
+      "cites_evidence": false,
+      "off_topic": false,
+      "latency_s": 25.3
+    },
+    {
+      "id": "mul-02",
+      "category": "multi_doc",
+      "verdict": "hedged",
+      "answer": "I don't know based on the provided documents. The documents indicate that chiropractic care is not covered on the Essential Bronze HMO [5][6][7][8], which is Kevin Liu's plan [4]. However, they do not provide information about whether chiropractic care is covered under other plan tiers, such as the Premier Platinum PPO, or if there are any exceptions or special circumstances that might apply to Dr. Kevin Tran's practice.",
+      "cited": [
+        "bayview_medical_plans_guide.pdf, p.17",
+        "bayview_medical_plans_guide.pdf, p.9",
+        "bayview_medical_plans_guide.pdf, p.6",
+        "bayview_medical_plans_guide.pdf, p.11",
+        "bayview_member_policy_records.txt"
+      ],
+      "cites_evidence": false,
+      "off_topic": false,
+      "latency_s": 10.42
+    },
+    {
+      "id": "mul-03",
+      "category": "multi_doc",
+      "verdict": "correct",
+      "answer": "Yes, Dr. Lucas Ferreira is in network for the Okafor children. According to passage [7], Dr. Lucas Ferreira's network is listed as \"Choice only,\" which means he is available through the Choice Gold PPO plan that the Okafor family is enrolled in [4][8].",
+      "cited": [
+        "bayview_provider_directory.txt",
+        "bayview_member_policy_records.txt",
+        "bayview_member_policy_records.txt"
+      ],
+      "cites_evidence": true,
+      "off_topic": false,
+      "latency_s": 23.03
+    },
+    {
+      "id": "mul-04",
+      "category": "multi_doc",
+      "verdict": "correct",
+      "answer": "The appeal for Kevin Liu is being reviewed by the Appeals and Grievances department. The phone number for this department is 1.800.555.0198 [7].",
+      "cited": [
+        "bayview_department_directory.txt"
+      ],
+      "cites_evidence": false,
+      "off_topic": false,
+      "latency_s": 20.25
+    },
+    {
+      "id": "una-01",
+      "category": "unanswerable",
+      "verdict": "correct",
+      "answer": "I don't know based on the provided documents. The passages do contain information about the Director of Care Management [2] and the Director of Claims Operations [7][8], but there is no mention of the CEO of Bayview Shield Health Plans.",
+      "cited": [
+        "bayview_department_directory.txt",
+        "bayview_department_directory.txt",
+        "bayview_department_directory.txt"
+      ],
+      "cites_evidence": false,
+      "off_topic": false,
+      "latency_s": 17.58
+    },
+    {
+      "id": "una-02",
+      "category": "unanswerable",
+      "verdict": "correct",
+      "answer": "I don't know based on the provided documents. The passages list several plans such as Essential Bronze, Value Silver, Choice Gold, Premier Platinum, and Saver HSA PPO, but do not mention a \"Diamond PPO\" plan.",
+      "cited": [],
+      "cites_evidence": false,
+      "off_topic": false,
+      "latency_s": 6.23
+    },
+    {
+      "id": "una-03",
+      "category": "unanswerable",
+      "verdict": "correct",
+      "answer": "I don't know based on the provided documents. The documents only contain information about Bayview Shield Health Plans' departments and services related to medical, dental, and pharmacy services, as well as member policy handbook information. There is no mention of a pet insurance department.",
+      "cited": [],
+      "cites_evidence": false,
+      "off_topic": false,
+      "latency_s": 19.25
+    },
+    {
+      "id": "una-04",
+      "category": "unanswerable",
+      "verdict": "correct",
+      "answer": "I don't know based on the provided documents. The documents do contain information about the Choice Gold PPO premiums for 2026, but there is no information about the 2025 premiums. [4] mentions the total monthly premium for the Choice Gold PPO as $1,704 for a family coverage tier, but it does not specify the year.",
+      "cited": [
+        "bayview_member_policy_records.txt"
+      ],
+      "cites_evidence": false,
+      "off_topic": false,
+      "latency_s": 25.61
+    },
+    {
+      "id": "una-05",
+      "category": "unanswerable",
+      "verdict": "correct",
+      "answer": "I don't know based on the provided documents. The passages do contain information about Bayview Shield Health Plans, its network providers, and member services, but they do not mention any specific number of members living in Connecticut. [1][2][3][4][5][6][7][8]",
+      "cited": [
+        "bayview_member_policy_handbook.txt",
+        "bayview_provider_directory.txt",
+        "bayview_provider_directory.txt",
+        "bayview_department_directory.txt",
+        "bayview_provider_directory.txt",
+        "bayview_provider_directory.txt",
+        "bayview_provider_directory.txt",
+        "bayview_department_directory.txt"
+      ],
+      "cites_evidence": false,
+      "off_topic": false,
+      "latency_s": 22.74
+    }
+  ]
+}

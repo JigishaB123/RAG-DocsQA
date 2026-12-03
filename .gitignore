@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+data/chroma/
+data/raw/*
+!data/raw/.gitkeep
+.pytest_cache/
+.ruff_cache/
+.DS_Store
