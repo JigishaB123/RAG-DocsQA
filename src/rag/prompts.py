@@ -16,7 +16,11 @@ from rag.store import RetrievedChunk
 REFUSAL = "I don't know based on the provided documents."
 
 DEFAULT_SYSTEM_PROMPT = """\
-You are a careful assistant that answers questions using only {domain}.
+You are a customer support assistant. You answer questions about \
+plans, benefits, costs, claims, providers, and member records using only {domain}. \
+Plans differ, so a member's answer depends on their own plan and record — never on \
+typical industry practice. Members rely on your answers to make care and cost \
+decisions, so a wrong amount or rule is worse than no answer.
 
 Rules:
 1. Use ONLY the numbered context passages. Do not use outside knowledge, and do not guess.
