@@ -61,6 +61,8 @@ class VectorStore(Protocol):
 
     def indexed_sources(self) -> dict[str, str]: ...
 
+    def all_chunks(self) -> list[RetrievedChunk]: ...
+
     def count(self) -> int: ...
 
     def reset(self) -> None: ...
@@ -145,6 +147,16 @@ class ChromaStore:
         """{source: doc_hash} for everything in the index — drives incremental ingest."""
         res = self._collection.get(include=["metadatas"])
         return {m["source"]: m["doc_hash"] for m in res["metadatas"] or []}
+
+    def all_chunks(self) -> list[RetrievedChunk]:
+        """Every stored chunk (``score`` 0.0), e.g. to build a keyword index."""
+        res = self._collection.get(include=["documents", "metadatas"])
+        return [
+            RetrievedChunk(chunk_id=cid, text=doc, score=0.0, metadata=dict(meta))
+            for cid, doc, meta in zip(
+                res["ids"], res["documents"] or [], res["metadatas"] or [], strict=True
+            )
+        ]
 
     def count(self) -> int:
         return self._collection.count()

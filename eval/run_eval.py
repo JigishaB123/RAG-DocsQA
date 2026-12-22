@@ -23,6 +23,7 @@ from pathlib import Path
 
 from rag.config import get_settings
 from rag.embeddings import OllamaEmbedder
+from rag.retriever import Retriever
 from rag.store import ChromaStore, RetrievedChunk
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -72,11 +73,24 @@ def main() -> None:
     store = ChromaStore(s.chroma_dir, s.collection, s.embed_model)
     if store.count() == 0:
         raise SystemExit("Index is empty — ingest documents first.")
+    # Same retrieval path as `rag ask` (vector or hybrid per settings), but ranked deeper and
+    # with no off-topic floor, so ranks beyond top_k and the score stats are visible.
+    retriever = Retriever(
+        embedder,
+        store,
+        top_k=SEARCH_DEPTH,
+        min_similarity=-1.0,
+        hybrid=s.hybrid,
+        hybrid_candidates=max(SEARCH_DEPTH, s.hybrid_candidates),
+        rrf_k=s.rrf_k,
+        keyword_headings=s.keyword_headings,
+    )
 
     rows = []
     t0 = time.perf_counter()
     for item in items:
-        results = store.query(embedder.embed_query(item["question"]), top_k=SEARCH_DEPTH)
+        retrieval = retriever.retrieve(item["question"])
+        results = retrieval.candidates
         ranks = [evidence_rank(e, results) for e in item["evidence"]]
         full_rank = None if (not ranks or None in ranks) else max(ranks)
         rows.append(
@@ -86,7 +100,7 @@ def main() -> None:
                 "answerable": item["answerable"],
                 "evidence_ranks": ranks,
                 "rank": full_rank,  # rank at which ALL evidence has been retrieved
-                "top_score": round(results[0].score, 4) if results else None,
+                "top_score": round(retrieval.top_score, 4) if results else None,  # vector
                 "top_citations": [r.citation for r in results[:3]],
             }
         )
@@ -98,7 +112,8 @@ def main() -> None:
 
     print(
         f"\nRetrieval eval — {len(answerable)} answerable, {len(rows) - len(answerable)} "
-        f"unanswerable | chunks indexed: {store.count()} | {latency_ms:.0f} ms/query\n"
+        f"unanswerable | chunks indexed: {store.count()} | "
+        f"{'hybrid (BM25 + vector)' if s.hybrid else 'vector'} | {latency_ms:.0f} ms/query\n"
     )
     print(
         "  "

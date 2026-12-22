@@ -57,7 +57,16 @@ class RAGPipeline:
         self.store = store
         self.llm = llm
         self.settings = settings
-        self.retriever = Retriever(embedder, store, settings.top_k, settings.min_similarity)
+        self.retriever = Retriever(
+            embedder,
+            store,
+            settings.top_k,
+            settings.min_similarity,
+            hybrid=settings.hybrid,
+            hybrid_candidates=settings.hybrid_candidates,
+            rrf_k=settings.rrf_k,
+            keyword_headings=settings.keyword_headings,
+        )
         self.system_prompt = load_system_prompt(settings.domain, settings.system_prompt_file)
 
     @classmethod
@@ -117,6 +126,7 @@ class RAGPipeline:
             report.removed.append(source)
 
         report.total_chunks = self.store.count()
+        self.retriever.invalidate()
         return report
 
     # ------------------------------------------------------------------ ask

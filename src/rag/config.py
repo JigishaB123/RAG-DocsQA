@@ -34,6 +34,12 @@ class Settings(BaseSettings):
     # score in the eval is 0.635; "capital of France" scores 0.544. It cannot detect
     # on-topic-but-unanswerable questions — the grounded prompt handles those.
     min_similarity: float = Field(0.55, ge=-1.0, le=1.0)
+    # Hybrid search: BM25 keyword results fused with vector results (reciprocal rank
+    # fusion). Catches exact identifiers (member IDs) that embeddings ignore.
+    hybrid: bool = True  # eval: MRR 0.736 -> 0.805, answers 42 -> 45/51
+    hybrid_candidates: int = Field(20, gt=0)  # results taken from each list before fusion
+    rrf_k: int = Field(60, gt=0)  # RRF damping constant; 60 is the standard value
+    keyword_headings: bool = True  # index heading paths in BM25 (as for embeddings)
 
     # Generation
     temperature: float = Field(0.1, ge=0.0, le=2.0)
