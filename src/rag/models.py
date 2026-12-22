@@ -22,6 +22,9 @@ class Document:
     doc_hash: str  # sha256 of the raw file bytes; identical for all pages of one file
     page: int | None = None  # 1-indexed for PDFs, None for text files
     extra: dict[str, str | int | float | bool] = field(default_factory=dict)
+    # PDF pages only: (level, title) headings still in effect from earlier pages, so a
+    # page that continues a section (e.g. a table spilling over) keeps its heading path.
+    open_headings: tuple[tuple[int, str], ...] = ()
 
     def metadata(self) -> dict[str, str | int | float | bool]:
         """Flat metadata dict (vector stores like Chroma reject None values)."""

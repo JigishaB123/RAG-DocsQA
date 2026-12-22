@@ -29,6 +29,16 @@ CATEGORIES = {
 }
 REQUIRED = {"id", "category", "question", "answer", "key_facts", "evidence", "answerable"}
 
+
+def locations(item: dict) -> list[dict]:
+    """Every evidence quote including ``alt`` locations (alts inherit ``source``)."""
+    return [
+        loc
+        for e in item["evidence"]
+        for loc in [e] + [{"source": e["source"], **alt} for alt in e.get("alt", [])]
+    ]
+
+
 ITEMS = [json.loads(line) for line in QA_PATH.read_text().splitlines() if line.strip()]
 
 pytestmark = pytest.mark.skipif(
@@ -78,7 +88,7 @@ def test_key_facts_present_in_reference_answer():
 @pytest.mark.parametrize("item", [i for i in ITEMS if i["evidence"]], ids=lambda i: i["id"])
 def test_evidence_quotes_exist_in_document_and_page(item):
     by_page, _ = corpus()
-    for e in item["evidence"]:
+    for e in locations(item):
         pages = [
             text
             for (src, page), text in by_page.items()
@@ -95,7 +105,7 @@ def test_evidence_quotes_survive_chunking(item):
     """Retrieval hit-rate is measured by quote containment, so a quote split across two
     chunks would make the question unanswerable by construction."""
     _, by_source = corpus()
-    for e in item["evidence"]:
+    for e in locations(item):
         assert any(e["quote"] in c for c in by_source[e["source"]]), (
             f"{item['id']}: quote split across chunks: {e['quote']!r}"
         )

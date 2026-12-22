@@ -10,8 +10,8 @@ The project is built in two phases:
 
 | Phase | Goal | Status |
 |---|---|---|
-| **1 — Simple RAG** | Hand-rolled, readable pipeline: load → chunk → embed → store → retrieve → generate. CLI interface. Eval harness for a baseline. | ✅ Pipeline complete (ingest → retrieve → generate, CLI, retrieval + answer eval). Now: tuning against the eval |
-| **2 — Production grade** | Hybrid search (BM25 + vector), cross-encoder reranking, better PDF parsing (tables/OCR), FastAPI service, streaming, observability, Docker, eval in CI. | ⏳ Planned |
+| **1 — Simple RAG** | Hand-rolled, readable pipeline: load → chunk → embed → store → retrieve → generate. CLI interface. Eval harness for a baseline. | ✅ Complete (ingest → retrieve → generate, CLI, retrieval + answer eval, table-aware PDF extraction). Remaining failures need Phase 2 |
+| **2 — Production grade** | Hybrid search (BM25 + vector), cross-encoder reranking, OCR for scanned PDFs, FastAPI service, streaming, observability, Docker, eval in CI. | ⏳ Planned |
 
 **Fully local by design.** All inference runs on-device through Ollama — no paid APIs, no API keys. Do not introduce hosted LLM/embedding providers or orchestration frameworks (LangChain, LlamaIndex) without asking the user first.
 
@@ -66,6 +66,7 @@ uv run python eval/run_answer_eval.py --only rec-01,mul-02   # quick subset
 ```
 RAG-DocQA/
 ├── CLAUDE.md
+├── README.md               # user-facing overview, quick start, current results
 ├── pyproject.toml          # deps, ruff + pytest config
 ├── uv.lock                 # pinned versions — commit it
 ├── .env / .env.example     # runtime config (.env is gitignored)
@@ -100,6 +101,10 @@ Files marked ✅ exist; the rest are **planned, not yet written**.
 - `load_document(path, base_dir=None) -> list[Document]` — raises `LoaderError` on any failure.
 - `load_directory(dir) -> LoadReport` (`documents`, `loaded_files`, `skipped: {source: reason}`) — recursive, sorted, skips hidden files; one bad file never aborts the batch.
 - PDF → one `Document` per non-empty page (`page` is 1-indexed; blank pages skipped without renumbering). Rejects encrypted, corrupt, and zero-text (scanned) PDFs.
+- **PDF tables** (`page.find_tables()`): text blocks inside a table are dropped and replaced by `table_to_text` rows — one line per row, **every cell named by its column** (`Plan: Choice Gold PPO | Member pays: $6,000`), rows separated by blank lines so the chunker never cuts or overlaps mid-row. First row = header (pymupdf's `header.external` is not used — it mistakes a caption above a ruled table for the header); `ColN` placeholder headers become bare values. Positional formats (Markdown pipes) were rejected: a 7B model miscounts columns on 5–6 column plan tables.
+- **Table caption carry-over**: if a page starts with a table and the previous page ended with a short (≤ 300 chars) plain paragraph, that paragraph is repeated at the top of the page. Otherwise a table split across pages loses its meaning ("Example C: three day hospital stay…" on p.21, the rows on p.22 — med-09).
+- **PDF headings**: short all-bold lines whose font is ≥ 1.2× the body size (most common size by character count) become Markdown headings; levels = distinct heading sizes, largest = `#`, computed per document. Headings in effect at the end of a page are passed to the next as `Document.open_headings`, so continuation pages keep their section path.
+- **Running headers/footers**: blocks in the top/bottom 10% of the page whose digit-normalized text repeats on ≥ half the pages (min 3) are removed.
 - TXT/MD → one `Document` per file, `page=None`. Markdown headings left intact for the chunker. Encoding: UTF-8 (BOM stripped), fallback cp1252.
 - `clean_text` normalizes whitespace but **preserves blank-line paragraph breaks** (the chunker splits on them); PDFs are also de-hyphenated.
 - `source` is the path relative to the ingest root (e.g. `reports/q3.pdf`); `doc_hash` is sha256 of file bytes.
@@ -113,7 +118,7 @@ Files marked ✅ exist; the rest are **planned, not yet written**.
 - Chunks never cross `Document` boundaries → a PDF chunk always maps to one page.
 - Markdown: split into sections on headings first (ignores `#` inside fenced code); each chunk gets `heading_path` like `"Guide > Install > macOS"`.
 - Plain text (`text_sections`): rule lines (`= # - * ~ _` ×5+) form headings — **banner** (rule / title / rule) or **underline** (title / `===` or `---`, title must follow a blank line). Nesting = order styles first appear (reStructuredText convention). Stray divider rules are dropped from chunk text. Titles > 120 chars are prose, not headings. A rule that opens a banner is never treated as an underline.
-- PDFs: no heading detection (one section per page).
+- PDFs: the loader emits font-detected headings as Markdown, so pages go through `markdown_sections(text, doc.open_headings)` — text before the page's first heading inherits the carried-over path.
 - **Section identity (`section_lead`)**: for .txt/.md sections about a single entity, the opening `Key: value` lines (max 2, e.g. `Member ID: M100234 | Subscriber: Priya Natarajan`) are attached as `Chunk.section_context` to **continuation** chunks that don't already contain them. No lead when: an opening key repeats in the section (a list, e.g. provider directory), values are sentences (>80 chars or end with `.`, e.g. glossary), or the section doesn't open with key-value lines. Never applied to PDFs. On the Bayview docs: 8 member records + 14 departments get a lead; 22 chunks carry context.
 - `Chunk.text` = raw content (shown to LLM/citations); `Chunk.text_for_embedding` = `heading_path + section_context + text` — **embed this one**, not `.text`. `RetrievedChunk.section_context` exposes it for the prompt (the LLM needs to know whose record a claims chunk belongs to).
 - `chunk_id` = `{sha1(source)[:8]}-{doc_hash[:12]}-p{page}-c{index}`: deterministic and unique across files/pages. When a file changes, delete its old chunks by `source` before upserting — otherwise stale higher-index chunks linger.
@@ -123,7 +128,7 @@ Files marked ✅ exist; the rest are **planned, not yet written**.
 
 - `Embedder` protocol: `embed_documents(texts)` / `embed_query(text)` — kept separate because nomic-embed-text needs task prefixes (`search_document: ` / `search_query: `). Measured on the Bayview docs: prefixes raised hit@5 from 4/7 to 5/7. Never embed queries with `embed_documents`.
 - `OllamaEmbedder` batches (default 32) and converts connection / missing-model failures into `EmbeddingError` with an actionable hint.
-- Indexing all 228 chunks takes ~6s on this Mac.
+- Indexing all 266 chunks takes ~6s on this Mac.
 
 ### Vector store (implemented)
 
@@ -144,19 +149,25 @@ Files marked ✅ exist; the rest are **planned, not yet written**.
 ```
 
 - Categories: fact_lookup 15, policy_rule 11, member_record 8, table_lookup 7, multi_doc 4, calculation 1, unanswerable 5.
-- `evidence.quote` must be an exact substring of the **extracted** text (PDF tables are scrambled — copy from loader output, not the PDF). `page` is 1-indexed for PDFs, `null` for TXT.
+- `evidence.quote` must be an exact substring of the **extracted** text (copy from loader output, not the PDF — tables are linearized as `Header: value | …` rows). `page` is 1-indexed for PDFs, `null` for TXT.
+- `evidence[].alt` (optional): other places the **same fact** is stated, e.g. `[{"page": 8, "quote": "..."}]` (inherits `source`). Any one location counts as retrieved. Use it when a correct chunk is otherwise scored a miss (med-01: family premium is in both the p.2 premium table and the p.8 plan table). Don't use separate `evidence` items for this — those are **all** required.
 - `key_facts` must appear in `answer`; used for automatic answer grading — match on word boundaries, numbers with `$`/`,` normalized. Avoid weak facts like "not"/"yes".
 - `tests/test_eval_set.py` verifies every quote exists on its page **and** survives chunking with current settings. If you change chunking and this fails, a quote got split — fix the quote, not the test.
-- Retrieval hit@k = **all** evidence quotes found in top-k chunks from the cited sources.
+- Retrieval hit@k = **all** evidence items found (each via its quote or any `alt`) in top-k chunks from the cited sources.
 
-### Results history (chunk 800/150, nomic-embed-text, top_k 5, no reranker)
+### Results history (chunk 800/150, nomic-embed-text, no reranker)
 
-| Change | hit@1 | hit@3 | hit@5 | hit@10 | MRR | member_record hit@1 / @5 |
-|---|---|---|---|---|---|---|
-| Baseline | 54% | 74% | 85% | 91% | 0.662 | 38% / 62% |
-| + section identity context | **61%** | **78%** | **87%** | **93%** | **0.712** | **75% / 75%** |
+| Change | hit@1 | hit@3 | hit@5 | hit@10 | MRR | member_record hit@1 / @5 | table_lookup hit@1 / @5 |
+|---|---|---|---|---|---|---|---|
+| Baseline | 54% | 74% | 85% | 91% | 0.662 | 38% / 62% | |
+| + section identity context | 61% | 78% | 87% | 93% | 0.712 | 75% / 75% | |
+| + paragraph-aware overlap | 61% | **83%** | **87%** | **93%** | 0.724 | 75% / 75% | 43% / 86% |
+| + PDF tables as named rows, PDF headings, footer removal | 63% | 74% | 80% | 87% | 0.714 | 75% / 75% | 29% / 71% |
+| + table caption carry-over, med-01 `alt` evidence (current) | **65%** | 76% | 83% | 89% | **0.736** | 75% / 75% | 43% / 86% |
 
-Current by category hit@5: fact_lookup 100%, policy_rule 100%, calculation 100%, table_lookup 86%, member_record 75%, multi_doc 25%.
+Current by category hit@5: fact_lookup 100%, policy_rule 91%, table_lookup 86%, member_record 75%, multi_doc 25%, calculation 0% (med-09, rank 12).
+
+PDF extraction made tables *readable* (answer eval table_lookup 57% → 86%) but cost hit@3/@5: each benefit-table row is now its own paragraph sharing the plan's heading path and the word "deductible", so ~6 near-identical rows of one plan's benefits table fill the top-k and push out the chunk with the answer (med-02 rank 15, med-09 rank 12, pol-06 rank 7). This is **crowding** — fix with a reranker / hybrid search, not more loader tuning.
 
 ### Answer quality history (`run_answer_eval.py`, qwen2.5:7b, top_k 8)
 
@@ -166,9 +177,17 @@ Current by category hit@5: fact_lookup 100%, policy_rule 100%, calculation 100%,
 | Prompt v2: no hedging + completeness (+ table hint) | 40/51 (78%) | 35/46 | 5/5 | 0 | 4 | 7 | 29% |
 | Prompt v3 (table hint removed) + paragraph-aware overlap | 42/51 (82%) | 37/46 | 5/5 | 0 | 4 | 5 | 57% |
 | Prompt v4a: "health insurance member-services assistant" role (rejected) | 40/51 (78%) | 35/46 | 5/5 | 0 | 4 | 7 | 57% |
-| Prompt v4: "customer support assistant" role + "own plan, not industry practice" (current) | 41/51 (80%) | 36/46 | 5/5 | 0 | 4 | 6 | 57% |
+| Prompt v4: "customer support assistant" role + "own plan, not industry practice" | 41/51 (80%) | 36/46 | 5/5 | 0 | 4 | 6 | 57% |
+| v4 + PDF tables as named rows, headings, footer removal (current) | 42/51 (82%) | 37/46 | 5/5 | 0 | 3 | 6 | **86%** |
 
-Remaining failures (v4): PDF tables misread or unreadable (med-05, den-02, vis-03, med-03 acupuncture); incomplete answer (vis-02 "15%"); member-ID questions not retrieved (rec-01, rec-08); wrong plan's copay applied (mul-01: says $30, Priya's Value Silver HMO is $70 — consistent across 3 runs). v4 fixed pol-07 (5/5 runs). Flaky under every prompt, count as noise: dep-03 (mixes regular Mon–Fri days into the Oct–Mar seven-day hours), dep-05, rec-04 (double-subtracts the $625 banding payment). Zero hallucinated answers to unanswerable questions in every run.
+PDF extraction fixed med-05, den-02, vis-03 (tables now readable) and mul-01 (now finds Priya's $70 Value Silver copay; was wrong 3/3 under v4). A subset re-run after the caption carry-over also fixed med-03 (acupuncture) → ~43/51, not confirmed by a full run.
+
+Remaining failures (current):
+- **Crowding** (right chunk outranked by near-identical table rows): med-02 (false refusal), med-09 (rank 12, outside top 8).
+- **Distracted by new PDF neighbours** — evidence retrieved at the same rank as before, but the other passages changed: pol-07 drops the "$25" fee, prv-04 names the wrong orthodontist (both wrong 2/2 runs; both were correct under v4 with old extraction).
+- **Member IDs not retrieved**: rec-01, rec-08 (needs BM25).
+- **Incomplete**: vis-02 ("15%" missing). **Flaky** under every prompt, count as noise: dep-03, dep-05, rec-04 (double-subtracts the $625 banding payment).
+- Zero hallucinated answers to unanswerable questions in every run.
 
 **Similarity threshold cannot detect unanswerable questions:** unanswerable top-1 scores (median 0.745, max 0.762) overlap answerable ones (min 0.608, median 0.758) — on-topic-but-unanswerable questions look relevant. Do not rely on `RAG_MIN_SIMILARITY` for refusal; use it only as a low floor for clearly off-topic input. Refusal must come from grounded prompting (and later a reranker score).
 
@@ -189,18 +208,19 @@ question → Retriever (embed_query, top_k=8) → top score < 0.55? → REFUSAL,
 - **Answer grading** (`evaluation.py`): `correct` / `hedged` (has facts but also refuses) / `false_refusal` / `wrong` / `hallucinated`. Key facts match case-insensitively on word boundaries with `$`/thousands-commas normalized. No LLM judge yet.
 - **Prompt findings (measured):** forbidding hedging ("I don't know… but the answer is X") and requiring complete details fixed hedging (1 → 0) and raised policy_rule 82% → 100%, multi_doc 75% → 100%. A prompt hint explaining flattened tables had **zero** effect (identical 2/8 on table questions with and without it, 3 runs) and was removed. Don't tune prompts against table questions — the text is scrambled upstream; fix extraction instead. **Domain role framing backfires on a 7B model:** "You are a health insurance member-services assistant" plus a list of insurance terms (deductibles, copays, exclusions…) made it answer from industry priors instead of the record — rec-07 blamed an "exclusion" when the record says step therapy, mul-01 used a generic $30 specialist copay (both repeatable, 3/3 runs). Dropping the term list did not help; dropping "health insurance" from the role (→ "customer support assistant") fixed rec-07. Keep the role domain-neutral and let `RAG_DOMAIN` name the documents.
 - **LLM output is not fully reproducible** even at temperature 0.1 with identical prompts (table answers flipped between runs: med-09, den-03). Treat ±2 questions on the 51-item set as noise; confirm small effects with repeated subset runs (`--only`). Re-runs of identical prompts are much faster (Ollama prompt cache) — don't compare latency across repeated runs.
-- Latency on this Mac: ~15s per answered question (8 passages of prefill on a 7B model); off-topic refusals ~0.2s.
+- Latency on this Mac: ~13–15s per answered question (8 passages of prefill on a 7B model); off-topic refusals ~0.2s.
 
 ## Data & known retrieval issues
 
-`data/raw/` holds fictional "Bayview Shield Health Plans" documents: medical/dental/vision plan guides (PDF, table-heavy), member policy handbook, member records, provider directory, department directory (TXT). 7 files → 36 Documents → 228 chunks.
+`data/raw/` holds fictional "Bayview Shield Health Plans" documents: medical/dental/vision plan guides (PDF, table-heavy), member policy handbook, member records, provider directory, department directory (TXT). 7 files → 36 Documents → 266 chunks.
 
 - ✅ Fixed: TXT banner sections (`=====` / `#####`) are now section boundaries. Retrieval probe went 5/7 → 7/7 hit@5.
 - ✅ Fixed: member-record continuation chunks now carry `Member ID | Subscriber` context (member_record hit@1 38% → 75%).
 - **Dense embeddings ignore opaque IDs** (`M100234`, claim/PA/NPI numbers). rec-01 and rec-08 still miss: the answer chunk literally contains `Member ID: M100234`, yet "…member M100234…" ranks it 16th while the same question by name ranks it 1st. Not a chunking problem — needs keyword/BM25 hybrid search (Phase 2).
-- **PDF tables extract poorly** (column headers split across lines, wrapped cells) — e.g. med-05 (Tier 4 drug row) at rank 13. Candidate fix: `page.find_tables()` → Markdown tables.
+- ✅ Fixed: PDF tables are extracted with `find_tables()` as self-describing rows (med-05 Tier 4 drug row rank 16 → 4; table answers 57% → 86%).
+- **Table-row crowding**: many near-identical rows from one plan's benefits table fill the top-k (med-02, med-09). Needs a reranker / hybrid search (Phase 2).
 - **Multi-doc questions need both passages in top-k** (hit@5 = 25%): the second document usually ranks 6–9. Options: larger top_k + reranker, or query decomposition.
-- **`RAG_MIN_SIMILARITY=0.35` is a no-op** — see Evaluation: similarity can't separate answerable from unanswerable. Off-topic questions ("capital of France") score 0.49–0.56, so ~0.5 is a reasonable floor for clearly irrelevant input only.
+- **`RAG_MIN_SIMILARITY` (0.55) is only an off-topic floor** — see Evaluation: similarity can't separate answerable from unanswerable. Off-topic questions ("capital of France") score 0.49–0.56, so ~0.5 is a reasonable floor for clearly irrelevant input only.
 
 ## Architecture
 
@@ -211,10 +231,10 @@ QUERY:   question → Embedder → VectorStore.query(top_k) → score filter →
 
 ### Key design decisions
 
-- **Metadata on every chunk:** `source`, `page`, `chunk_id`, `doc_hash` (plus `heading_path` for Markdown). Citations depend on `source` + `page`; `doc_hash` makes ingestion idempotent (re-ingesting unchanged files is a no-op).
+- **Metadata on every chunk:** `source`, `page`, `chunk_id`, `doc_hash` (plus `heading_path` for Markdown, sectioned TXT and PDFs with detected headings). Citations depend on `source` + `page`; `doc_hash` makes ingestion idempotent (re-ingesting unchanged files is a no-op).
 - **Chunk IDs are deterministic** (derived from `doc_hash` + chunk index) so upserts replace rather than duplicate.
 - **Chunking:** recursive split on paragraphs → sentences → words. Defaults `chunk_size=800` chars, `chunk_overlap=150`. Markdown splits on headings first. Chunking is the biggest quality lever — keep it configurable, never hardcode.
-- **Retrieval:** cosine similarity, `top_k=5`. `min_similarity` is only a floor for clearly off-topic input (skip the LLM and say "I don't know"); the eval showed it **cannot** catch on-topic-but-unanswerable questions. The primary anti-hallucination guard is the grounded prompt (answer only from context, else say so), to be backed by a reranker in Phase 2.
+- **Retrieval:** cosine similarity, `top_k=8` (vs 5: hit 87% → 91%, multi-doc 1/4 → 3/4). `min_similarity` is only a floor for clearly off-topic input (skip the LLM and say "I don't know"); the eval showed it **cannot** catch on-topic-but-unanswerable questions. The primary anti-hallucination guard is the grounded prompt (answer only from context, else say so), to be backed by a reranker in Phase 2.
 - **Prompting:** answer only from provided context; cite as `[source, p.N]`; say so when context is insufficient. Context chunks are numbered and labeled. Temperature 0.1.
 - **Swappable components:** `Embedder`, `VectorStore`, `LLM` are small `typing.Protocol` interfaces. Phase 2 swaps (Qdrant, vLLM, rerankers) should be one new class, not a rewrite.
 - **No framework:** the pipeline is intentionally hand-written (~300 lines) so each stage is visible and testable.
@@ -233,9 +253,15 @@ All settings live in `src/rag/config.py` and are overridable via `.env` / enviro
 | `RAG_COLLECTION` | `docs` | Chroma collection (name must be 3–512 chars) |
 | `RAG_CHUNK_SIZE` | `800` | Characters per chunk |
 | `RAG_CHUNK_OVERLAP` | `150` | Overlap between chunks |
-| `RAG_TOP_K` | `5` | Chunks retrieved per question |
-| `RAG_MIN_SIMILARITY` | `0.35` | Below this, refuse to answer |
+| `RAG_TOP_K` | `8` | Chunks retrieved per question (all go to the LLM) |
+| `RAG_MIN_SIMILARITY` | `0.55` | Best match below this = off-topic → refuse without calling the LLM |
 | `RAG_TEMPERATURE` | `0.1` | LLM sampling temperature |
+| `RAG_LLM_NUM_CTX` | `8192` | Ollama context window (its default silently truncates prompts) |
+| `RAG_MAX_ANSWER_TOKENS` | `512` | Generation length cap |
+| `RAG_EMBED_BATCH_SIZE` | `32` | Texts per embedding request |
+| `RAG_REQUEST_TIMEOUT_S` | `120` | Ollama request timeout |
+| `RAG_DOMAIN` | `the provided documents` | Fills `{domain}` in the system prompt |
+| `RAG_SYSTEM_PROMPT_FILE` | — | Full system prompt override |
 
 Changing `RAG_EMBED_MODEL` or chunking settings requires re-ingesting (wipe `data/chroma/`) — vectors from different models/settings must not be mixed.
 

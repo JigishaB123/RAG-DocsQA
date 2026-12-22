@@ -151,9 +151,9 @@ def split_text(
 class _SectionBuilder:
     """Accumulates body lines under a stack of nested headings."""
 
-    def __init__(self) -> None:
+    def __init__(self, open_headings: Iterable[tuple[int, str]] = ()) -> None:
         self.sections: list[tuple[str, str]] = []
-        self._stack: list[tuple[int, str]] = []  # (level, title); lower level = outer
+        self._stack: list[tuple[int, str]] = list(open_headings)  # (level, title); lower = outer
         self._body: list[str] = []
 
     def line(self, text: str) -> None:
@@ -176,13 +176,16 @@ class _SectionBuilder:
         self._body.clear()
 
 
-def markdown_sections(text: str) -> list[tuple[str, str]]:
+def markdown_sections(
+    text: str, open_headings: Iterable[tuple[int, str]] = ()
+) -> list[tuple[str, str]]:
     """Split Markdown into (heading_path, body) pairs.
 
     heading_path is a breadcrumb like "Install > macOS". Text before the first heading
-    gets an empty path. Lines inside fenced code blocks are never treated as headings.
+    gets the path of ``open_headings`` (empty by default). Lines inside fenced code blocks
+    are never treated as headings.
     """
-    builder = _SectionBuilder()
+    builder = _SectionBuilder(open_headings)
     in_fence = False
     for line in text.split("\n"):
         if _MD_FENCE.match(line):
@@ -313,8 +316,8 @@ def chunk_document(
         sections = markdown_sections(doc.text)
     elif doc.file_type == "txt":
         sections = text_sections(doc.text)
-    else:  # PDF pages: layout headings aren't reliably detectable from extracted text
-        sections = [("", doc.text)]
+    else:  # PDF page: the loader emits font-detected headings as Markdown
+        sections = markdown_sections(doc.text, doc.open_headings)
 
     chunks: list[Chunk] = []
     for heading_path, body in sections:

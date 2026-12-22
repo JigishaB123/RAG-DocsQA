@@ -3,7 +3,8 @@ from pathlib import Path
 import pymupdf
 import pytest
 
-from rag.loaders import LoaderError, clean_text, load_directory, load_document
+from rag.chunking import chunk_documents
+from rag.loaders import LoaderError, clean_text, load_directory, load_document, table_to_text
 
 # --------------------------------------------------------------------------- fixtures
 
@@ -75,6 +76,135 @@ def test_corrupt_pdf_rejected(tmp_path):
     bad.write_bytes(b"this is not a pdf")
     with pytest.raises(LoaderError):
         load_document(bad)
+
+
+# --------------------------------------------------------------------------- PDF tables
+
+
+def make_table_pdf(path: Path) -> Path:
+    """Heading, a ruled 3x3 grid table, then a paragraph below it."""
+    cells = [
+        ["Service", "Silver Plan", "Gold Plan"],
+        ["Specialist", "$70 copay", "$40 copay"],
+        ["Urgent care", "$75 copay", "$50 copay"],
+    ]
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((50, 60), "Benefit Summary", fontsize=12)
+    draw_table(page, 80, cells)
+    page.insert_text((50, 200), "Copays apply after the visit.", fontsize=11)
+    doc.save(path)
+    doc.close()
+    return path
+
+
+def test_table_to_text_names_each_cell_with_its_column():
+    text = table_to_text(
+        ["Service", "Silver\nPlan", None, "Col3"],
+        [
+            ["Tier 4: Speci-\nalty", "30% up to\n$350", "", "x"],
+            [None, None, None, None],  # empty row dropped
+        ],
+    )
+    # wrapped cells joined + dehyphenated; empty cells skipped; placeholder header -> bare value
+    assert text == "Service: Tier 4: Specialty | Silver Plan: 30% up to $350 | x"
+
+
+def test_pdf_table_rows_become_self_describing_lines_in_reading_order(tmp_path):
+    (doc,) = load_document(make_table_pdf(tmp_path / "plans.pdf"))
+    lines = doc.text.splitlines()
+
+    assert "Service: Specialist | Silver Plan: $70 copay | Gold Plan: $40 copay" in lines
+    assert "Service: Urgent care | Silver Plan: $75 copay | Gold Plan: $50 copay" in lines
+    # heading before the table, paragraph after it; header row not emitted as data
+    assert doc.text.index("Benefit Summary") < doc.text.index("Specialist")
+    assert doc.text.index("Urgent care") < doc.text.index("Copays apply")
+    assert not any(line.startswith("Service: Service") for line in lines)
+    assert doc.text.count("$70 copay") == 1  # table text not duplicated by the block pass
+
+
+def draw_table(page: pymupdf.Page, y0: float, cells: list[list[str]]) -> None:
+    x0, w, h = 50, 160, 24
+    for r, row in enumerate(cells):
+        for c, text in enumerate(row):
+            rect = pymupdf.Rect(x0 + c * w, y0 + r * h, x0 + (c + 1) * w, y0 + (r + 1) * h)
+            page.draw_rect(rect, color=(0, 0, 0), width=0.8)
+            page.insert_text((rect.x0 + 4, rect.y0 + 16), text, fontsize=10)
+
+
+def test_pdf_caption_carried_to_table_continuing_on_next_page(tmp_path):
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((50, 60), "Long body paragraph about plans.", fontsize=11)
+    page.insert_text((50, 780), "Example C: Three day hospital stay.", fontsize=11)
+    page = doc.new_page()  # table starts at the top of the next page
+    draw_table(page, 60, [["Plan", "Member pays"], ["Gold", "$6,000"], ["Silver", "$8,000"]])
+    page = doc.new_page()  # a page starting with prose gets nothing carried
+    page.insert_text((50, 60), "Unrelated closing text.", fontsize=11)
+    doc.save(tmp_path / "costs.pdf")
+    doc.close()
+
+    docs = load_document(tmp_path / "costs.pdf")
+
+    assert docs[1].text.startswith("Example C: Three day hospital stay.\n\nPlan: Gold")
+    assert "Example C" not in docs[2].text
+    chunk = next(c for c in chunk_documents(docs) if "$6,000" in c.text)
+    assert "Three day hospital stay" in chunk.text
+
+
+# --------------------------------------------------------------------------- PDF headings
+
+
+def make_sectioned_pdf(path: Path) -> Path:
+    """4 pages: bold headings at two sizes, a section spilling onto the next page, footers."""
+    doc = pymupdf.open()
+    pages = [
+        [
+            ("h", 18, "Plans Guide"),
+            ("h", 14, "1. Gold Plan"),
+            ("b", 10, "Gold covers acupuncture."),
+        ],
+        [("b", 10, "Gold specialist copay is $40.")],  # continues 1. Gold Plan
+        [("h", 14, "2. Silver Plan"), ("b", 10, "Silver specialist copay is $70.")],
+        [("b", 10, "Silver has no acupuncture.")],
+    ]
+    for n, items in enumerate(pages, start=1):
+        page = doc.new_page()
+        y = 80
+        for kind, size, text in items:
+            page.insert_text(
+                (50, y), text, fontsize=size, fontname="hebo" if kind == "h" else "helv"
+            )
+            y += 40
+        page.insert_text((50, 820), f"Acme Health | Plans Guide | Page {n}", fontsize=8)
+    doc.save(path)
+    doc.close()
+    return path
+
+
+def test_pdf_headings_become_markdown_and_carry_across_pages(tmp_path):
+    docs = load_document(make_sectioned_pdf(tmp_path / "guide.pdf"))
+
+    assert docs[0].text.splitlines()[:3] == ["# Plans Guide", "", "## 1. Gold Plan"]
+    assert docs[0].open_headings == ()
+    # page 2 has no heading of its own: it inherits the section it continues
+    assert docs[1].open_headings == ((1, "Plans Guide"), (2, "1. Gold Plan"))
+    # a same-level heading replaces the previous one; the outer title stays
+    assert docs[3].open_headings == ((1, "Plans Guide"), (2, "2. Silver Plan"))
+
+
+def test_pdf_chunks_get_heading_path_from_carried_headings(tmp_path):
+    chunks = chunk_documents(load_document(make_sectioned_pdf(tmp_path / "guide.pdf")))
+    paths = {c.document.page: c.heading_path for c in chunks}
+
+    assert paths[2] == "Plans Guide > 1. Gold Plan"
+    assert paths[4] == "Plans Guide > 2. Silver Plan"
+    assert not any(c.text.startswith("#") for c in chunks)  # headings live in the path
+
+
+def test_pdf_running_footers_removed(tmp_path):
+    docs = load_document(make_sectioned_pdf(tmp_path / "guide.pdf"))
+    assert not any("Acme Health" in d.text or "Page" in d.text for d in docs)
 
 
 # --------------------------------------------------------------------------- TXT / MD

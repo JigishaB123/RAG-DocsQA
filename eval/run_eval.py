@@ -32,9 +32,18 @@ KS = (1, 3, 5, 10)
 SEARCH_DEPTH = 20
 
 
+def evidence_locations(evidence: dict) -> list[dict]:
+    """The evidence plus its ``alt`` locations (same fact stated elsewhere; any one counts).
+    An alt inherits ``source`` unless it names its own."""
+    return [evidence] + [{"source": evidence["source"], **alt} for alt in evidence.get("alt", [])]
+
+
 def evidence_rank(evidence: dict, results: list[RetrievedChunk]) -> int | None:
     for rank, r in enumerate(results, start=1):
-        if r.source == evidence["source"] and evidence["quote"] in r.text:
+        if any(
+            r.source == loc["source"] and loc["quote"] in r.text
+            for loc in evidence_locations(evidence)
+        ):
             return rank
     return None
 
