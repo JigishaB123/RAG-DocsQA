@@ -26,9 +26,10 @@ INGEST   documents ─► loader ─► chunker ─► embedder ─► ChromaDB
                       tables,   headings,
                       headings) record context)
 
-QUERY    question ─► embed ─► top-8 chunks ─► off-topic? ─► refuse (LLM not called)
-                                                │
-                                                └─► numbered passages ─► qwen2.5:7b ─► answer + [n] citations
+QUERY    question ─┬─► vector search (top 20) ─┐
+                   │                           ├─► rank fusion ─► top 8 ─► off-topic? ─► refuse (LLM not called)
+                   └─► BM25 keywords (top 20) ─┘                              │
+                                                                              └─► numbered passages ─► qwen2.5:7b ─► answer + [n] citations
 ```
 
 | Stage | What it does |
@@ -37,6 +38,7 @@ QUERY    question ─► embed ─► top-8 chunks ─► off-topic? ─► refu
 | **Chunking** (`chunking.py`) | Recursive splitting (paragraph → line → sentence → word), with overlap only when a cut falls inside a paragraph. Every chunk gets a section path (`Guide > 6.3 Choice Gold PPO > Costs at a glance`). Continuation chunks of a record get its identity (`Member ID: M100234 \| Subscriber: …`), so the model knows whose record it is reading. |
 | **Embedding** (`embeddings.py`) | Ollama `nomic-embed-text` with separate document and query prefixes. |
 | **Storage** (`store.py`) | Persistent ChromaDB with cosine similarity. Chunk IDs are deterministic, and re-ingesting only re-embeds files that changed. |
+| **Retrieval** (`retriever.py`, `keyword.py`) | Hybrid search: vector results and BM25 keyword results ([rank-bm25](https://github.com/dorianbrown/rank_bm25)) are merged by reciprocal rank fusion. Keywords catch exact identifiers like `M100234` that embeddings ignore. The keyword index is built in memory from the stored chunks, so ingest is unchanged. A question whose best vector match is below the off-topic floor is refused without calling the LLM. |
 | **Generation** (`prompts.py`, `generator.py`) | Grounded prompt with numbered passages. The answer streams, and `[n]` citations map back to file and page. When the passages don't contain the answer, it gives a fixed refusal sentence. |
 
 ## Quick start
@@ -75,7 +77,10 @@ All settings come from environment variables or `.env` (see `.env.example`):
 | `RAG_COLLECTION` | `docs` | Chroma collection name |
 | `RAG_CHUNK_SIZE` / `RAG_CHUNK_OVERLAP` | `800` / `150` | Chunk size and overlap, in characters |
 | `RAG_TOP_K` | `8` | Passages given to the LLM |
-| `RAG_MIN_SIMILARITY` | `0.55` | Below this best-match score the question is treated as off-topic |
+| `RAG_MIN_SIMILARITY` | `0.55` | Below this best vector-match score the question is treated as off-topic |
+| `RAG_HYBRID` | `true` | BM25 keyword search fused with vector search (`false` = vector only) |
+| `RAG_HYBRID_CANDIDATES` / `RAG_RRF_K` | `20` / `60` | Results taken from each list before fusion / fusion damping constant |
+| `RAG_KEYWORD_HEADINGS` | `true` | Include section paths in the keyword index |
 | `RAG_TEMPERATURE` | `0.1` | LLM sampling temperature |
 | `RAG_LLM_NUM_CTX` | `8192` | LLM context window. Set explicitly because Ollama's default silently truncates long prompts. |
 | `RAG_DOMAIN` | `the provided documents` | Names your document set in the system prompt |
@@ -105,14 +110,15 @@ are saved in `eval/results/`.
 
 | Retrieval | hit@1 | hit@3 | hit@5 | hit@10 | MRR |
 |---|---|---|---|---|---|
-| | 65% | 76% | 83% | 89% | 0.736 |
+| Vector only | 65% | 76% | 83% | 89% | 0.736 |
+| **Hybrid (BM25 + vector)** | **72%** | **89%** | **91%** | **96%** | **0.805** |
 
 | Answers | Result |
 |---|---|
-| Correct overall | 42/51 (82%) on the last full run |
+| Correct overall | **45/51 (88%)** with hybrid search (42/51 vector only) |
 | Unanswerable questions refused | 5/5, with zero hallucinated answers in every run so far |
 | Table questions | 4/7 → 6/7 after table-aware PDF extraction |
-| Latency | ~13 s median per question on an M-series Mac; off-topic refusals ~0.2 s |
+| Latency | ~13–22 s median per question on an M-series Mac (keyword search itself adds ~0 ms); off-topic refusals ~0.2 s |
 
 **Lessons from the eval:**
 - **Prefixes matter.** nomic-embed-text's task prefixes raised hit@5 from 4/7 to 5/7 on an
@@ -126,11 +132,17 @@ are saved in `eval/results/`.
   answer from industry norms instead of the documents.
 - **Fix extraction, not prompts.** Prompt hints about scrambled tables had no effect; parsing
   the tables properly fixed them.
+- **Embeddings miss exact identifiers.** "Member M100234" ranked that member's record 16th
+  with vectors alone; adding BM25 keyword search fixed it and raised MRR from 0.736 to 0.805.
 
-**Known failures** (the targets for Phase 2):
-- **Opaque IDs** such as `M100234` are invisible to dense embeddings, so keyword search is needed.
+**Known failures** (the targets for the reranker):
 - **Crowding:** many near-identical rows from one table can push the answer chunk out of the
-  top 8, which a reranker should fix.
+  top 8 (med-02).
+- **Picking the right chunk within one record:** an ID matches all of a member's chunks, but
+  the answer line may not share the question's words (rec-08).
+- **Answers sensitive to passage order:** with the right passage retrieved, the 7B model
+  still sometimes omits a detail or refuses (prv-02, mul-01, mul-02). These failures
+  repeat on every run.
 
 ## Project layout
 
@@ -142,7 +154,8 @@ src/rag/
   chunking.py      recursive splitter, section paths, record context
   embeddings.py    Embedder protocol + Ollama implementation
   store.py         VectorStore protocol + ChromaDB implementation
-  retriever.py     question → top-k chunks, off-topic floor
+  keyword.py       BM25 keyword index (rank-bm25) + reciprocal rank fusion
+  retriever.py     question → top-k chunks (hybrid), off-topic floor
   prompts.py       system prompt, numbered passages, citation parsing
   generator.py     LLM protocol + streaming Ollama implementation
   pipeline.py      incremental ingest() and ask()
@@ -170,10 +183,10 @@ survives chunking, so the eval set is tested like code.
 - [x] **Phase 1, simple RAG:** loading, chunking, embedding, retrieval, grounded generation
   with citations, CLI, retrieval + answer evaluation
 - [ ] **Phase 2, production grade:**
-  - hybrid search (BM25 + vectors)
-  - cross-encoder reranking
-  - OCR for scanned PDFs
-  - FastAPI service with streaming
-  - observability
-  - Docker
-  - evaluation in CI
+  - [x] hybrid search (BM25 + vectors)
+  - [ ] cross-encoder reranking
+  - [ ] OCR for scanned PDFs
+  - [ ] FastAPI service with streaming
+  - [ ] observability
+  - [ ] Docker
+  - [ ] evaluation in CI

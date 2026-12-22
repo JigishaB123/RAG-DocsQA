@@ -11,9 +11,9 @@ The project is built in two phases:
 | Phase | Goal | Status |
 |---|---|---|
 | **1 — Simple RAG** | Hand-rolled, readable pipeline: load → chunk → embed → store → retrieve → generate. CLI interface. Eval harness for a baseline. | ✅ Complete (ingest → retrieve → generate, CLI, retrieval + answer eval, table-aware PDF extraction). Remaining failures need Phase 2 |
-| **2 — Production grade** | Hybrid search (BM25 + vector), cross-encoder reranking, OCR for scanned PDFs, FastAPI service, streaming, observability, Docker, eval in CI. | ⏳ Planned |
+| **2 — Production grade** | Hybrid search (BM25 + vector), cross-encoder reranking, OCR for scanned PDFs, FastAPI service, streaming, observability, Docker, eval in CI. | 🔄 In progress: ✅ hybrid search (default on). Next: reranker |
 
-**Fully local by design.** All inference runs on-device through Ollama — no paid APIs, no API keys. Do not introduce hosted LLM/embedding providers or orchestration frameworks (LangChain, LlamaIndex) without asking the user first.
+**Fully local by design.** All inference runs on-device through Ollama — no paid APIs, no API keys. Do not introduce hosted LLM/embedding providers or orchestration frameworks (LangChain, LlamaIndex) without asking the user first. Small focused libraries are fine when the user picks them (e.g. `rank-bm25`).
 
 ## Tech stack
 
@@ -24,6 +24,7 @@ The project is built in two phases:
 | LLM | Ollama `qwen2.5:7b-instruct` | ~4.7 GB, runs fine on the 16 GB M-series Mac |
 | Embeddings | Ollama `nomic-embed-text` | 768-dim |
 | Vector store | ChromaDB (persistent, local) | Stored in `data/chroma/`; cosine distance |
+| Keyword search | `rank-bm25` (`BM25Okapi`) | In-memory index built from the stored chunks; no persistence needed |
 | PDF parsing | PyMuPDF | `import pymupdf` — **not** `import fitz` (deprecated, emits FutureWarning) |
 | Config | pydantic-settings | Env vars prefixed `RAG_`, loaded from `.env` |
 | CLI | typer + rich | Entry point `rag = "rag.cli:app"` |
@@ -80,7 +81,8 @@ RAG-DocQA/
 │   ├── chunking.py         # recursive splitter with overlap; md-aware    ✅
 │   ├── embeddings.py       # Embedder protocol + OllamaEmbedder          ✅
 │   ├── store.py            # VectorStore protocol + ChromaStore          ✅
-│   ├── retriever.py        # question → top-k chunks; off-topic floor        ✅
+│   ├── keyword.py          # BM25 index (rank-bm25), tokenizer, rank fusion  ✅
+│   ├── retriever.py        # question → top-k chunks (hybrid); off-topic floor ✅
 │   ├── prompts.py          # system prompt, numbered context, citation parse ✅
 │   ├── generator.py        # LLM protocol + OllamaLLM (streaming)          ✅
 │   ├── pipeline.py         # incremental ingest() and ask()                ✅
@@ -88,7 +90,7 @@ RAG-DocQA/
 │   └── cli.py              # typer app: ingest, ask, status               ✅
 ├── eval/
 │   ├── qa_set.jsonl        # 51 Q/A items with verified evidence quotes         ✅
-│   ├── run_eval.py         # retrieval eval: hit@k, MRR, threshold calibration  ✅
+│   ├── run_eval.py         # retrieval eval via Retriever (vector or hybrid): hit@k, MRR ✅
 │   ├── run_answer_eval.py  # end-to-end answer eval (slow: ~15s/question)        ✅
 │   └── results/            # saved runs (retrieval-<timestamp>.json) — commit baselines
 └── tests/
@@ -157,17 +159,23 @@ Files marked ✅ exist; the rest are **planned, not yet written**.
 
 ### Results history (chunk 800/150, nomic-embed-text, no reranker)
 
+`run_eval.py` goes through `Retriever` (top 20, no floor), so it measures whichever mode `RAG_HYBRID` selects. Compare modes with `RAG_HYBRID=false uv run python eval/run_eval.py`.
+
 | Change | hit@1 | hit@3 | hit@5 | hit@10 | MRR | member_record hit@1 / @5 | table_lookup hit@1 / @5 |
 |---|---|---|---|---|---|---|---|
 | Baseline | 54% | 74% | 85% | 91% | 0.662 | 38% / 62% | |
 | + section identity context | 61% | 78% | 87% | 93% | 0.712 | 75% / 75% | |
 | + paragraph-aware overlap | 61% | **83%** | **87%** | **93%** | 0.724 | 75% / 75% | 43% / 86% |
 | + PDF tables as named rows, PDF headings, footer removal | 63% | 74% | 80% | 87% | 0.714 | 75% / 75% | 29% / 71% |
-| + table caption carry-over, med-01 `alt` evidence (current) | **65%** | 76% | 83% | 89% | **0.736** | 75% / 75% | 43% / 86% |
+| + table caption carry-over, med-01 `alt` evidence | 65% | 76% | 83% | 89% | 0.736 | 75% / 75% | 43% / 86% |
+| + hybrid search (BM25 + vector, RRF) (current) | **72%** | **89%** | **91%** | **96%** | **0.805** | 75% / 88% | **71% / 86%** |
+| ↳ variant: headings excluded from BM25 (rejected) | 65% | 85% | 91% | 96% | 0.764 | 75% / 88% | 57% / 86% |
 
-Current by category hit@5: fact_lookup 100%, policy_rule 91%, table_lookup 86%, member_record 75%, multi_doc 25%, calculation 0% (med-09, rank 12).
+Current by category hit@5: fact_lookup 100%, policy_rule 100%, calculation 100%, member_record 88%, table_lookup 86%, multi_doc 50%.
 
-PDF extraction made tables *readable* (answer eval table_lookup 57% → 86%) but cost hit@3/@5: each benefit-table row is now its own paragraph sharing the plan's heading path and the word "deductible", so ~6 near-identical rows of one plan's benefits table fill the top-k and push out the chunk with the answer (med-02 rank 15, med-09 rank 12, pol-06 rank 7). This is **crowding** — fix with a reranker / hybrid search, not more loader tuning.
+Hybrid fixed rec-01 (member ID, rank 17 → top 5), med-09 (12 → top 5), pol-06, mul-03. Still missing: med-02 (rank 17, crowding), rec-08 (not in top 20), mul-01 / mul-04 (second document ranks 7–9). Indexing heading paths in BM25 helps (0.805 vs 0.764), contrary to the worry that it would amplify table-row crowding.
+
+PDF extraction made tables *readable* (answer eval table_lookup 57% → 86%) but cost hit@3/@5: each benefit-table row is now its own paragraph sharing the plan's heading path and the word "deductible", so ~6 near-identical rows of one plan's benefits table fill the top-k and push out the chunk with the answer (med-02 rank 15, med-09 rank 12, pol-06 rank 7). This is **crowding** — fix with a reranker, not more loader tuning (hybrid search recovered med-09 but not med-02).
 
 ### Answer quality history (`run_answer_eval.py`, qwen2.5:7b, top_k 8)
 
@@ -178,28 +186,37 @@ PDF extraction made tables *readable* (answer eval table_lookup 57% → 86%) but
 | Prompt v3 (table hint removed) + paragraph-aware overlap | 42/51 (82%) | 37/46 | 5/5 | 0 | 4 | 5 | 57% |
 | Prompt v4a: "health insurance member-services assistant" role (rejected) | 40/51 (78%) | 35/46 | 5/5 | 0 | 4 | 7 | 57% |
 | Prompt v4: "customer support assistant" role + "own plan, not industry practice" | 41/51 (80%) | 36/46 | 5/5 | 0 | 4 | 6 | 57% |
-| v4 + PDF tables as named rows, headings, footer removal (current) | 42/51 (82%) | 37/46 | 5/5 | 0 | 3 | 6 | **86%** |
+| v4 + PDF tables as named rows, headings, footer removal | 42/51 (82%) | 37/46 | 5/5 | 0 | 3 | 6 | 86% |
+| + hybrid search (current) | **45/51 (88%)** | **40/46** | 5/5 | 0 | 3 | **3** | 86% |
 
 PDF extraction fixed med-05, den-02, vis-03 (tables now readable) and mul-01 (now finds Priya's $70 Value Silver copay; was wrong 3/3 under v4). A subset re-run after the caption carry-over also fixed med-03 (acupuncture) → ~43/51, not confirmed by a full run.
 
-Remaining failures (current):
-- **Crowding** (right chunk outranked by near-identical table rows): med-02 (false refusal), med-09 (rank 12, outside top 8).
-- **Distracted by new PDF neighbours** — evidence retrieved at the same rank as before, but the other passages changed: pol-07 drops the "$25" fee, prv-04 names the wrong orthodontist (both wrong 2/2 runs; both were correct under v4 with old extraction).
-- **Member IDs not retrieved**: rec-01, rec-08 (needs BM25).
-- **Incomplete**: vis-02 ("15%" missing). **Flaky** under every prompt, count as noise: dep-03, dep-05, rec-04 (double-subtracts the $625 banding payment).
+Hybrid search fixed rec-01, med-09 (calculation now 100%), prv-04, med-03, vis-02, rec-04.
+
+Remaining failures (current, hybrid):
+- **Generation, not retrieval** — retrieval rank unchanged or better under hybrid, yet wrong on 3/3 runs (repeatable, not noise): prv-02 (evidence at [1], omits "Cantonese"), mul-02 (both evidence passages in top 3 plus the p.20 "Bronze excludes chiropractic" row, still refuses — possibly confuses Kevin *Liu* with Dr. Kevin *Tran*), mul-01 (back to the generic $30 copay; has flipped between runs before). The 7B model is sensitive to passage set/order; a reranker giving fewer, better-ordered passages may help.
+- **Crowding**: med-02 (false refusal, evidence rank 17).
+- **Within-record selection**: rec-08 — `M100234` matches all 6 of Priya's chunks (the ID is in `section_context`), and the answer line ("Out of pocket: $2,980 met of $8,000") shares none of "paid / toward / maximum" and sits in a long chunk (BM25 length penalty). Reranker job.
+- **pol-07** drops the "$25" fee (wrong since the PDF extraction change).
+- **Flaky** under every prompt, count as noise: dep-03, dep-05.
 - Zero hallucinated answers to unanswerable questions in every run.
+- Answer-eval latency: median 22s in the hybrid run vs 13s before, but BM25 adds ~0 ms (retrieval eval: 32 ms/query either way) — the earlier run likely benefited from Ollama's prompt cache. Don't compare latency across runs.
 
 **Similarity threshold cannot detect unanswerable questions:** unanswerable top-1 scores (median 0.745, max 0.762) overlap answerable ones (min 0.608, median 0.758) — on-topic-but-unanswerable questions look relevant. Do not rely on `RAG_MIN_SIMILARITY` for refusal; use it only as a low floor for clearly off-topic input. Refusal must come from grounded prompting (and later a reranker score).
 
 ## Query pipeline (implemented)
 
 ```
-question → Retriever (embed_query, top_k=8) → top score < 0.55? → REFUSAL, LLM not called
-                                             → prompt: system rules + numbered passages [1]..[8]
-                                             → OllamaLLM (streams) → parse [n] → citations
+question → Retriever ─┬─ vector: embed_query → Chroma top 20 ─┐
+                      └─ BM25: tokenize → KeywordIndex top 20 ─┴─ RRF → top 8
+          → best *vector* score < 0.55? → REFUSAL, LLM not called
+          → prompt: system rules + numbered passages [1]..[8]
+          → OllamaLLM (streams) → parse [n] → citations
 ```
 
-- **Retriever**: `min_similarity` checks only the *best* match (off-topic floor). Once on-topic, all top_k chunks go to the LLM — supporting chunks of multi-doc answers score lower.
+- **Retriever**: `min_similarity` checks only the *best vector* match (off-topic floor; BM25 scores have no fixed scale, so they never decide off-topic). Once on-topic, all top_k chunks go to the LLM — supporting chunks of multi-doc answers score lower.
+- **Hybrid search** (`keyword.py`, `RAG_HYBRID=true` by default): `KeywordIndex` wraps `rank_bm25.BM25Okapi` over `heading_path + section_context + text` (same text as the embedding). Built lazily from `store.all_chunks()` on first query; `RAGPipeline.ingest()` calls `retriever.invalidate()`. Fusion: reciprocal rank fusion, `score = Σ 1/(rrf_k + rank)` with `rrf_k=60`, over the top `hybrid_candidates=20` of each list — ranks only, so cosine and BM25 scales never need calibrating. In hybrid mode `RetrievedChunk.score` is the fused RRF score (~0.01–0.03), not cosine; `RetrievalResult.top_score` stays the vector similarity.
+- **Tokenizer** (`tokenize`): lowercase, strip thousands-commas (`$1,236` → `1236`), split on non-alphanumerics (`M100234` → `m100234`), drop question-filler stopwords only — domain words stay (BM25 IDF already down-weights them). `BM25Okapi` quirk: terms in > half the chunks get a floored (epsilon) IDF.
 - **Prompt** (`prompts.py`): passages numbered `[n]` with header `Source | Section | About` (About = `section_context`, so the LLM knows whose record a chunk is). Model cites by number; `cited_indices` maps back to chunks and drops hallucinated numbers.
 - **Refusal** is a fixed sentence (`prompts.REFUSAL`) so code can detect it (`is_refusal`).
 - **Domain profile**: `RAG_DOMAIN` fills `{domain}` in the system prompt; `RAG_SYSTEM_PROMPT_FILE` replaces it entirely (`{domain}` / `{refusal}` placeholders). New document set = new collection + domain + docs, no code change.
@@ -216,17 +233,17 @@ question → Retriever (embed_query, top_k=8) → top score < 0.55? → REFUSAL,
 
 - ✅ Fixed: TXT banner sections (`=====` / `#####`) are now section boundaries. Retrieval probe went 5/7 → 7/7 hit@5.
 - ✅ Fixed: member-record continuation chunks now carry `Member ID | Subscriber` context (member_record hit@1 38% → 75%).
-- **Dense embeddings ignore opaque IDs** (`M100234`, claim/PA/NPI numbers). rec-01 and rec-08 still miss: the answer chunk literally contains `Member ID: M100234`, yet "…member M100234…" ranks it 16th while the same question by name ranks it 1st. Not a chunking problem — needs keyword/BM25 hybrid search (Phase 2).
+- ✅ Fixed (hybrid search): **dense embeddings ignore opaque IDs** (`M100234`, claim/PA/NPI numbers) — "…member M100234…" ranked the record 16th with vectors alone. BM25 fixed rec-01; rec-08 still misses (see answer failures: within-record selection).
 - ✅ Fixed: PDF tables are extracted with `find_tables()` as self-describing rows (med-05 Tier 4 drug row rank 16 → 4; table answers 57% → 86%).
-- **Table-row crowding**: many near-identical rows from one plan's benefits table fill the top-k (med-02, med-09). Needs a reranker / hybrid search (Phase 2).
-- **Multi-doc questions need both passages in top-k** (hit@5 = 25%): the second document usually ranks 6–9. Options: larger top_k + reranker, or query decomposition.
+- **Table-row crowding**: many near-identical rows from one plan's benefits table fill the top-k (med-02). Hybrid search fixed med-09; med-02 needs a reranker.
+- **Multi-doc questions need both passages in top-k** (hit@5 = 50% with hybrid, was 25%): the second document still ranks 7–9 for mul-01 / mul-04. Options: reranker, or query decomposition.
 - **`RAG_MIN_SIMILARITY` (0.55) is only an off-topic floor** — see Evaluation: similarity can't separate answerable from unanswerable. Off-topic questions ("capital of France") score 0.49–0.56, so ~0.5 is a reasonable floor for clearly irrelevant input only.
 
 ## Architecture
 
 ```
 INGEST:  docs → Loader → Chunker → Embedder → VectorStore (Chroma)
-QUERY:   question → Embedder → VectorStore.query(top_k) → score filter → Prompt → LLM → answer + citations
+QUERY:   question → (Embedder → VectorStore.query) + KeywordIndex (BM25) → RRF → off-topic floor → Prompt → LLM → answer + citations
 ```
 
 ### Key design decisions
@@ -234,7 +251,7 @@ QUERY:   question → Embedder → VectorStore.query(top_k) → score filter →
 - **Metadata on every chunk:** `source`, `page`, `chunk_id`, `doc_hash` (plus `heading_path` for Markdown, sectioned TXT and PDFs with detected headings). Citations depend on `source` + `page`; `doc_hash` makes ingestion idempotent (re-ingesting unchanged files is a no-op).
 - **Chunk IDs are deterministic** (derived from `doc_hash` + chunk index) so upserts replace rather than duplicate.
 - **Chunking:** recursive split on paragraphs → sentences → words. Defaults `chunk_size=800` chars, `chunk_overlap=150`. Markdown splits on headings first. Chunking is the biggest quality lever — keep it configurable, never hardcode.
-- **Retrieval:** cosine similarity, `top_k=8` (vs 5: hit 87% → 91%, multi-doc 1/4 → 3/4). `min_similarity` is only a floor for clearly off-topic input (skip the LLM and say "I don't know"); the eval showed it **cannot** catch on-topic-but-unanswerable questions. The primary anti-hallucination guard is the grounded prompt (answer only from context, else say so), to be backed by a reranker in Phase 2.
+- **Retrieval:** hybrid — cosine similarity + BM25 fused by rank, `top_k=8` (vs 5: hit 87% → 91%, multi-doc 1/4 → 3/4). `min_similarity` is only a floor for clearly off-topic input (skip the LLM and say "I don't know"); the eval showed it **cannot** catch on-topic-but-unanswerable questions. The primary anti-hallucination guard is the grounded prompt (answer only from context, else say so), to be backed by a reranker in Phase 2.
 - **Prompting:** answer only from provided context; cite as `[source, p.N]`; say so when context is insufficient. Context chunks are numbered and labeled. Temperature 0.1.
 - **Swappable components:** `Embedder`, `VectorStore`, `LLM` are small `typing.Protocol` interfaces. Phase 2 swaps (Qdrant, vLLM, rerankers) should be one new class, not a rewrite.
 - **No framework:** the pipeline is intentionally hand-written (~300 lines) so each stage is visible and testable.
@@ -254,7 +271,11 @@ All settings live in `src/rag/config.py` and are overridable via `.env` / enviro
 | `RAG_CHUNK_SIZE` | `800` | Characters per chunk |
 | `RAG_CHUNK_OVERLAP` | `150` | Overlap between chunks |
 | `RAG_TOP_K` | `8` | Chunks retrieved per question (all go to the LLM) |
-| `RAG_MIN_SIMILARITY` | `0.55` | Best match below this = off-topic → refuse without calling the LLM |
+| `RAG_MIN_SIMILARITY` | `0.55` | Best *vector* match below this = off-topic → refuse without calling the LLM |
+| `RAG_HYBRID` | `true` | BM25 keyword search fused with vector search; `false` = vector only |
+| `RAG_HYBRID_CANDIDATES` | `20` | Results taken from each list before fusion |
+| `RAG_RRF_K` | `60` | Reciprocal rank fusion damping constant |
+| `RAG_KEYWORD_HEADINGS` | `true` | Index `heading_path` in BM25 (MRR 0.805 vs 0.764 without) |
 | `RAG_TEMPERATURE` | `0.1` | LLM sampling temperature |
 | `RAG_LLM_NUM_CTX` | `8192` | Ollama context window (its default silently truncates prompts) |
 | `RAG_MAX_ANSWER_TOKENS` | `512` | Generation length cap |
@@ -271,6 +292,7 @@ Changing `RAG_EMBED_MODEL` or chunking settings requires re-ingesting (wipe `dat
 - No hardcoded paths, model names, or tuning values — read from `Settings`.
 - Unit tests must not require Ollama: use fake `Embedder`/`LLM` implementations. Tests that hit Ollama are marked `@pytest.mark.integration`.
 - Any change to chunking, retrieval, or prompting should be judged by re-running `eval/run_eval.py` and comparing to the previous baseline — not by eyeballing one answer.
+- Env-var A/B runs in zsh: write `RAG_A=x RAG_B=y uv run ...` directly — `env $VAR` with a multi-assignment string doesn't word-split in zsh.
 - Ruff, line length 100.
 
 ## Environment gotchas
