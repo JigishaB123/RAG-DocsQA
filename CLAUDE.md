@@ -68,6 +68,8 @@ uv run python eval/run_answer_eval.py --only rec-01,mul-02   # quick subset
 RAG-DocQA/
 ├── CLAUDE.md
 ├── README.md               # user-facing overview, quick start, current results
+├── docs/
+│   └── architecture.html   # interactive beginner explainer (published artifact, see below)
 ├── pyproject.toml          # deps, ruff + pytest config
 ├── uv.lock                 # pinned versions — commit it
 ├── .env / .env.example     # runtime config (.env is gitignored)

@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How RAG-DocQA works</title>
+<meta name="claude:search" content="An interactive beginner's guide to a retrieval-augmented generation (RAG) question-answering system that runs fully on a laptop. Click through the ingest and query pipelines, step sample questions through search, ranking and answering, cut text into chunks with sliders, and try a meaning map and a rank-fusion calculator. A deep green and white illustrated architecture walkthrough.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1714);--ink:light-dark(#10201c,#e6efe9);--mute:light-dark(#4b5f59,#9fb5ad);--card:light-dark(#f0f6f2,#13251f);--line:light-dark(#d3e0d8,#264239);--g:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--acc:light-dark(#00634f,#bfe89a);--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;line-height:1.05;margin:0 0 .45em}
+h1{font-size:clamp(34px,5vw,52px);font-weight:800}
+h2{font-size:clamp(28px,3.6vw,40px);font-weight:800}
+h3{font-size:19px;line-height:1.25}
+p{max-width:68ch;margin:0 0 1em}
+code,.mono{font-family:var(--mono);font-size:.88em;overflow-wrap:anywhere}
+pre,.scroll{overflow-x:auto}
+.band{padding-block:clamp(32px,4.5vw,68px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.alt{background:var(--card)}
+.note{font-size:13px;color:var(--mute)}
+button{font:inherit;cursor:pointer;color:inherit}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+
+/* hero */
+.hero{background:var(--g);color:var(--lime)}
+.hero h1{color:#fff}
+.hero .lead{font-size:18px;color:#cfe6c4;max-width:62ch}
+.hero .lead b{color:#fff}
+.controls{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 6px}
+.pill{min-height:44px;padding:10px 18px;border-radius:999px;border:2px solid var(--lime);background:var(--lime);color:var(--g);font-weight:600}
+.pill.ghost{background:transparent;color:var(--lime)}
+.lane{margin-top:24px}
+.lane-h{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin-bottom:10px}
+.lane-h h3{color:#fff;margin:0;font-size:20px}
+.lane-h span{color:#a9cbb5;font-size:15px}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.st{min-height:52px;padding:8px 14px;border-radius:12px;border:2px solid #5f9a80;background:#00382f;color:var(--lime);text-align:left;transition:transform .15s,background .15s}
+.st b{display:block;font-family:"Inter Tight",sans-serif;font-size:16px;color:#fff}
+.st small{font-size:13px;color:#a9cbb5}
+.st:hover{border-color:var(--lime)}
+.st[aria-pressed=true]{background:var(--lime);border-color:var(--lime);transform:translateY(-2px)}
+.st[aria-pressed=true] b,.st[aria-pressed=true] small{color:var(--g)}
+.arr{color:#6fa88c;font-size:20px;line-height:1}
+.bridge{margin:14px 0 0;color:#a9cbb5;font-size:15px}
+.bridge b{color:var(--lime)}
+.detail{margin-top:24px;background:#002f28;border:1px solid #1d5a4c;border-radius:18px;padding:clamp(16px,2.5vw,26px);display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px}
+@media(max-width:780px){.detail{grid-template-columns:minmax(0,1fr)}}
+.detail h3{color:#fff;font-size:24px}
+.detail p{color:#d9ecd2}
+.like{border-left:3px solid var(--lime);padding:4px 0 4px 12px;color:#fff;font-style:italic;margin-bottom:12px}
+.file{display:inline-block;font:13px var(--mono);background:#00201b;color:var(--lime);padding:3px 9px;border-radius:6px;margin:2px 4px 2px 0}
+.io-l{font-size:13px;color:#a9cbb5;margin:0 0 4px;font-weight:600}
+.io{font:13px/1.55 var(--mono);background:#00201b;color:var(--lime);border-radius:10px;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 12px}
+.down{text-align:center;color:#6fa88c;margin:-6px 0 6px}
+
+/* section nav */
+nav.scroll{display:flex;gap:4px;padding:8px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+nav a{flex:none;padding:10px 14px;border-radius:999px;color:var(--ink);text-decoration:none;font-weight:500;font-size:15px}
+nav a:hover{background:var(--card)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+
+/* idea */
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:22px}
+@media(max-width:760px){.three{grid-template-columns:minmax(0,1fr)}}
+.three div{background:var(--card);border-radius:16px;padding:20px}
+.three .big{font:800 44px/1 "Inter Tight",sans-serif;color:var(--acc);margin-bottom:8px}
+.problem{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:8px}
+@media(max-width:760px){.problem{grid-template-columns:minmax(0,1fr)}}
+.problem div{border:2px solid var(--line);border-radius:16px;padding:18px}
+.problem .bad{border-color:var(--coral)}
+.chat{font-size:15px;margin:6px 0 0}
+.chat .q{font-weight:600}
+.chat .a{margin-top:4px}
+
+/* simulator */
+.picker{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 18px}
+.qbtn{min-height:44px;padding:8px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);text-align:left;max-width:100%}
+.qbtn[aria-pressed=true]{border-color:var(--g);background:var(--g);color:#fff}
+:root[data-theme=dark] .qbtn[aria-pressed=true]{border-color:var(--lime);background:var(--lime);color:var(--g)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .qbtn[aria-pressed=true]{border-color:var(--lime);background:var(--lime);color:var(--g)}}
+.qbtn small{display:block;font-size:13px;opacity:.8}
+.sim{display:grid;grid-template-columns:240px minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:780px){.sim{grid-template-columns:minmax(0,1fr)}}
+.steps{display:flex;flex-direction:column;gap:6px}
+@media(max-width:780px){.steps{flex-direction:row;overflow-x:auto;padding-bottom:4px}.steps button{flex:none}}
+.sbtn{min-height:44px;padding:8px 12px;border-radius:10px;border:0;background:var(--card);text-align:left;display:flex;gap:10px;align-items:center}
+.sbtn i{font-style:normal;width:26px;height:26px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--line);font-size:13px;font-weight:600}
+.sbtn[aria-current=step]{background:var(--g);color:#fff}
+.sbtn[aria-current=step] i{background:var(--lime);color:var(--g)}
+.sbtn.done i{background:var(--acc);color:var(--bg)}
+.sbtn.skip{opacity:.5;text-decoration:line-through}
+.pane{background:var(--card);border-radius:18px;padding:clamp(16px,2.5vw,26px);min-height:380px}
+.pane h3{font-size:22px}
+.navrow{display:flex;gap:10px;justify-content:space-between;margin-top:18px;flex-wrap:wrap}
+.nbtn{min-height:44px;padding:10px 20px;border-radius:999px;border:2px solid var(--g);background:var(--g);color:#fff;font-weight:600}
+.nbtn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.nbtn:disabled{opacity:.4;cursor:default}
+.bubble{background:var(--g);color:#fff;border-radius:18px 18px 18px 4px;padding:14px 18px;font-size:18px;max-width:60ch;margin-bottom:14px}
+.rank{list-style:none;padding:0;margin:0 0 14px;display:flex;flex-direction:column;gap:6px}
+.rank li{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--bg);border-radius:10px;padding:8px 12px;border:2px solid transparent}
+.rank li.goal{border-color:var(--acc)}
+.rank li.cut{opacity:.45}
+.rank .n{font:700 18px "Inter Tight",sans-serif;color:var(--mute)}
+.rank .src{display:block;font-size:13px;color:var(--mute)}
+.rank .tag{font-size:13px;font-family:var(--mono);color:var(--acc);text-align:right}
+.bar{height:8px;border-radius:4px;background:var(--acc);margin-top:6px}
+.gauge{position:relative;height:46px;border-radius:10px;background:linear-gradient(90deg,var(--coral) 0 55%,var(--acc) 55% 100%);margin:28px 0 36px;opacity:.9}
+.gauge .mark{position:absolute;top:-8px;bottom:-8px;width:4px;background:var(--ink);border-radius:2px}
+.gauge .mark span{position:absolute;top:56px;left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:700;font-size:15px}
+.gauge .floor{position:absolute;left:55%;top:-26px;transform:translateX(-50%);font-size:13px;white-space:nowrap;color:var(--mute)}
+.gl{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:-30px}
+.verdict{font-weight:600;padding:12px 16px;border-radius:12px;background:var(--bg);margin-top:6px}
+.verdict.stop{border-left:5px solid var(--coral)}
+.verdict.go{border-left:5px solid var(--acc)}
+.prompt{font:13px/1.6 var(--mono);background:var(--bg);border-radius:12px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto}
+.prompt .r{color:var(--mute)}
+.prompt .p{color:var(--acc)}
+.answer{background:var(--bg);border-radius:14px;padding:16px 18px;font-size:18px;margin-bottom:12px}
+.answer sup,.cite{font:600 13px var(--mono);color:var(--acc)}
+.refuse{border-left:5px solid var(--coral)}
+.cites{list-style:none;padding:0;margin:0 0 14px;font-size:15px}
+.cites li{padding:4px 0}
+.lesson{background:var(--g);color:#e6f5c8;border-radius:14px;padding:14px 18px}
+.lesson b{color:#fff}
+
+/* chunker */
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:22px;align-items:start}
+@media(max-width:860px){.split{grid-template-columns:minmax(0,1fr)}}
+textarea{width:100%;min-height:300px;font:15px/1.5 var(--mono);padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+.sl{margin:14px 0}
+.sl label{display:flex;justify-content:space-between;font-weight:600;font-size:15px}
+.sl label output{font-family:var(--mono);color:var(--acc)}
+input[type=range]{width:100%;height:44px;accent-color:var(--g)}
+:root[data-theme=dark] input[type=range]{accent-color:var(--lime)}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:600;font-size:15px}
+.chk input{width:22px;height:22px;accent-color:var(--g)}
+.chunks{display:flex;flex-direction:column;gap:10px}
+.chunk{background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:10px 12px}
+.chunk header{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute);margin-bottom:6px;flex-wrap:wrap}
+.chunk header b{color:var(--ink)}
+.chunk pre{margin:0;font:13px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.chunk mark{background:light-dark(#ffe0d9,#5a2a22);color:inherit;border-radius:3px}
+.about{display:block;font:13px var(--mono);background:light-dark(#e3f2d4,#1d3a22);color:var(--ink);border-radius:6px;padding:4px 8px;margin-bottom:6px}
+.legend2{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin:0 0 10px}
+.legend2 mark{background:light-dark(#ffe0d9,#5a2a22);color:var(--ink);padding:0 4px;border-radius:3px}
+.legend2 .about{display:inline;margin:0;padding:0 4px}
+
+/* map */
+.mapbox{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:22px;align-items:start}
+@media(max-width:860px){.mapbox{grid-template-columns:minmax(0,1fr)}}
+#map{width:100%;display:block;background:var(--card);border-radius:18px}
+.mq{display:flex;flex-direction:column;gap:8px}
+.mq button{min-height:44px;padding:8px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);text-align:left}
+.mq button[aria-pressed=true]{border-color:var(--acc);background:var(--card)}
+.near{margin-top:14px;background:var(--card);border-radius:14px;padding:14px 16px}
+.near ol{margin:6px 0 0;padding-left:22px}
+
+/* rrf */
+.rrf{width:100%;border-collapse:collapse;margin-top:10px}
+.rrf th,.rrf td{padding:10px 8px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+.rrf th{font-size:13px;color:var(--mute);font-weight:600}
+.rrf select{font:16px Inter,sans-serif;min-height:44px;padding:6px 8px;border-radius:8px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.fused{display:flex;flex-direction:column;gap:8px;margin-top:18px}
+.frow{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:center}
+.frow .n{font:700 18px "Inter Tight",sans-serif;color:var(--mute)}
+.frow .t{font-size:15px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.frow .t span{font-family:var(--mono);font-size:13px;color:var(--mute)}
+.frow .bar{height:12px}
+.formula{font:15px var(--mono);background:var(--card);padding:12px 14px;border-radius:12px;display:inline-block;margin:6px 0 4px}
+.twocol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:18px 0}
+@media(max-width:760px){.twocol{grid-template-columns:minmax(0,1fr)}}
+.twocol div{background:var(--card);border-radius:16px;padding:18px}
+.twocol ul{margin:6px 0 0;padding-left:20px}
+
+/* code map */
+.files{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:18px}
+.grp{background:var(--bg);border-radius:16px;padding:18px}
+.grp h3{color:var(--acc)}
+.grp dl{margin:0}
+.grp dt{font:13px var(--mono);font-weight:600;margin-top:10px}
+.grp dd{margin:2px 0 0;font-size:15px;color:var(--mute)}
+
+/* eval */
+.evals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin-top:18px}
+@media(max-width:860px){.evals{grid-template-columns:minmax(0,1fr)}}
+.hist{display:flex;flex-direction:column;gap:9px}
+.hrow{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 3.2em;gap:10px;align-items:center;font-size:15px}
+.hrow .track{background:var(--card);border-radius:6px;height:22px;overflow:hidden}
+.hrow .fill{height:100%;background:light-dark(#9cc5b2,#3d6d5e);border-radius:6px}
+.hrow.now .fill{background:var(--acc)}
+.hrow.now{font-weight:600}
+.hrow.dip .fill{background:var(--coral)}
+.hrow b{font-family:"Inter Tight",sans-serif;text-align:right}
+@media(max-width:520px){.hrow{grid-template-columns:minmax(0,1fr) 3.2em}.hrow .track{grid-column:1/-1;grid-row:2}}
+.figs{display:flex;flex-wrap:wrap;gap:12px 36px;margin:12px 0 4px}
+.figs div{font-size:15px;color:var(--mute)}
+.figs b{display:block;font:800 clamp(34px,5vw,48px)/1 "Inter Tight",sans-serif;color:var(--acc)}
+.figs .warn b{color:var(--coral)}
+
+/* roadmap */
+.road{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;align-items:stretch}
+.road div{flex:1 1 170px;border-radius:14px;padding:14px 16px;border:2px solid var(--line)}
+.road .ok{background:var(--g);color:#e6f5c8;border-color:var(--g)}
+.road .ok b{color:#fff}
+.road .next{border-color:var(--coral)}
+.road b{display:block;font-family:"Inter Tight",sans-serif;font-size:17px}
+.road span{font-size:14px}
+.road em{font-style:normal;font-size:13px;font-weight:600;display:block;margin-bottom:4px}
+
+/* glossary */
+.gloss{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;margin-top:16px}
+.gloss details{background:var(--card);border-radius:12px;padding:0 16px}
+.gloss summary{cursor:pointer;font-weight:600;min-height:48px;display:flex;align-items:center}
+.gloss details p{margin:0 0 14px;font-size:15px}
+footer{background:var(--g);color:#cfe6c4;font-size:15px}
+footer b{color:#fff}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+  <div class="wrap">
+    <h1>How RAG-DocQA works</h1>
+    <p class="lead">A question-answering system for your own documents, running entirely on your laptop. It works like an <b>open-book exam</b>: first it finds the right pages, then an AI answers from those pages only and says where each fact came from. Click any box to see what it does.</p>
+    <div class="controls">
+      <button class="pill" id="playI">▶ Play the ingest steps</button>
+      <button class="pill ghost" id="playQ">▶ Play the question steps</button>
+    </div>
+
+    <div class="lane">
+      <div class="lane-h"><h3>Job 1 · Ingest</h3><span>prepare the library, done once ahead of time · <code>rag ingest</code></span></div>
+      <div class="flow" id="flowI"></div>
+    </div>
+    <p class="bridge">↓ The saved library is what every question searches. <b>Ingest happens once; questions happen many times.</b></p>
+    <div class="lane">
+      <div class="lane-h"><h3>Job 2 · Query</h3><span>answer a question, every time someone asks · <code>rag ask "…"</code></span></div>
+      <div class="flow" id="flowQ"></div>
+    </div>
+
+    <div class="detail" id="detail" aria-live="polite"></div>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#idea">The idea</a>
+  <a href="#walk">Follow a question</a>
+  <a href="#chunk">Chunking</a>
+  <a href="#meaning">Meaning map</a>
+  <a href="#hybrid">Two searches</a>
+  <a href="#local">Runs locally</a>
+  <a href="#code">The code</a>
+  <a href="#eval">Is it any good?</a>
+  <a href="#next">What's next</a>
+  <a href="#words">Glossary</a>
+</nav>
+
+<section class="band" id="idea">
+  <div class="wrap">
+    <h2>Why not just ask a chatbot?</h2>
+    <p>A normal AI chatbot has never read your documents. When it doesn't know, it often answers confidently anyway. That's called <b>hallucinating</b>.</p>
+    <div class="problem">
+      <div class="bad">
+        <h3>A chatbot alone</h3>
+        <div class="chat"><div class="q">How much of member M100234's deductible is left?</div><div class="a">"Most plans have a deductible of around $1,500, so probably about $500 remains." <span class="note">(made up)</span></div></div>
+      </div>
+      <div>
+        <h3>RAG-DocQA</h3>
+        <div class="chat"><div class="q">How much of member M100234's deductible is left?</div><div class="a">"Member M100234 has $1,360 of the in-network deductible remaining: $2,140 met of $3,500 <span class="cite">[4]</span>."<br><span class="note">[4] bayview_member_policy_records.txt</span></div></div>
+      </div>
+    </div>
+    <p style="margin-top:22px"><b>RAG</b> stands for <b>Retrieval-Augmented Generation</b>. The three words are the three steps:</p>
+    <div class="three">
+      <div><div class="big">Retrieve</div>Search the documents and pull out the few passages that relate to the question.</div>
+      <div><div class="big">Augment</div>Paste those passages into the message sent to the AI, next to the question.</div>
+      <div><div class="big">Generate</div>The AI writes an answer using only those passages, and cites them by number.</div>
+    </div>
+    <p style="margin-top:20px">The AI doesn't need to <i>know</i> anything about health plans. It only needs to read carefully. Everything else in this project is about <b>finding the right passages</b> and <b>stopping the AI from guessing</b>.</p>
+  </div>
+</section>
+
+<section class="band alt" id="walk">
+  <div class="wrap">
+    <h2>Follow one question through the system</h2>
+    <p>Pick a question, then press <b>Next</b> to watch it travel from search to answer. Each question shows a different lesson.</p>
+    <div class="picker" id="picker"></div>
+    <div class="sim">
+      <div class="steps" id="steps"></div>
+      <div>
+        <div class="pane" id="pane" aria-live="polite"></div>
+        <div class="navrow">
+          <button class="nbtn ghost" id="back">← Back</button>
+          <button class="nbtn" id="next">Next →</button>
+        </div>
+      </div>
+    </div>
+    <p class="note" style="margin-top:14px">Questions, answers and quotes come from the project's eval set. Search lists are shortened, and ranks and scores are simplified for illustration.</p>
+  </div>
+</section>
+
+<section class="band" id="chunk">
+  <div class="wrap">
+    <h2>Chunking: cutting documents into index cards</h2>
+    <p>A whole document is too big to hand to the AI, and too broad to search precisely. So the chunker cuts it into <b>chunks</b>. The real setting is 800 characters, about a paragraph or two. Drag the sliders and watch how it cuts. It always picks the most natural break that fits: <b>paragraph → line → sentence → word</b>.</p>
+    <div class="split">
+      <div>
+        <label for="ctext" style="font-weight:600;font-size:15px">Text to chunk (edit it)</label>
+        <textarea id="ctext" spellcheck="false"></textarea>
+        <p class="note">Sample text in the style of the project's fictional member records.</p>
+        <div class="sl"><label for="csize">Chunk size <output id="osize"></output></label><input type="range" id="csize" min="160" max="800" step="20"></div>
+        <div class="sl"><label for="cov">Overlap <output id="oov"></output></label><input type="range" id="cov" min="0" max="200" step="10"></div>
+        <label class="chk"><input type="checkbox" id="cctx"> Attach "whose record is this?" to later chunks</label>
+      </div>
+      <div>
+        <div class="legend2"><span><mark>overlap</mark> repeated from the previous chunk</span><span><span class="about">About:</span> section identity label</span></div>
+        <p id="cstat" style="font-weight:600;margin-bottom:10px"></p>
+        <div class="chunks" id="chunks"></div>
+      </div>
+    </div>
+    <div class="twocol">
+      <div><h3>Why overlap?</h3>When a cut lands <i>inside</i> a paragraph, the next chunk repeats the last few words, so a sentence never loses its start. At a clean paragraph break nothing was cut, so there's no overlap. Overlap there once glued one doctor's "Accepting new patients: No" onto the next doctor's card, and the AI got it wrong.</div>
+      <div><h3>Why the "About" label?</h3>Chunk 3 of a member record might only say "Out of pocket: $2,980". Whose? The chunker attaches <code>Member ID: M100234 | Subscriber: Priya Natarajan</code> to later chunks, so search and the AI both know. Right-first-time search for member questions went from <b>38% → 75%</b>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="meaning">
+  <div class="wrap">
+    <h2>Embeddings: a map of meaning</h2>
+    <p>The <b>embedder</b> turns any text into a list of <b>768 numbers</b>. Think of them as coordinates: texts that <i>mean</i> similar things land close together, even with no words in common. Pick a question to drop it on the map and see its nearest chunks.</p>
+    <div class="mapbox">
+      <svg id="map" role="img" aria-label="A two-dimensional map where similar-meaning phrases sit close together; a chosen question is linked to its three nearest phrases."></svg>
+      <div>
+        <div class="mq" id="mq"></div>
+        <div class="near" id="near"></div>
+      </div>
+    </div>
+    <p class="note" style="margin-top:12px">A hand-drawn 2-D sketch. The real map has 768 dimensions and can't be drawn, but the idea is the same: closer means more similar.</p>
+  </div>
+</section>
+
+<section class="band" id="hybrid">
+  <div class="wrap">
+    <h2>Two searches beat one</h2>
+    <p>Meaning search has a blind spot: to the embedder, <code>M100234</code> is just "some code", so it can't tell one member from another. So the retriever also runs an old-fashioned <b>keyword search</b> (BM25), then merges both lists.</p>
+    <div class="twocol">
+      <div><h3>Meaning search (vectors)</h3><ul><li>✓ "owe before the plan pays" finds "deductible"</li><li>✗ Treats <code>M100234</code> and <code>M100587</code> as the same thing</li></ul></div>
+      <div><h3>Keyword search (BM25)</h3><ul><li>✓ Exact IDs, names, numbers; rare words count more</li><li>✗ "braces" won't find "orthodontics"</li></ul></div>
+    </div>
+    <h3>Merging with reciprocal rank fusion (RRF)</h3>
+    <p>The two searches score on completely different scales, so we ignore the scores and use only each chunk's <b>position</b> in each list:</p>
+    <div class="formula">score = 1/(60 + meaning rank) + 1/(60 + keyword rank)</div>
+    <p class="note">The 60 stops a single #1 from dominating. A chunk that both searches rank highly wins. Change the ranks below to try it.</p>
+    <div class="scroll">
+      <table class="rrf" id="rrf">
+        <thead><tr><th>Chunk</th><th>Meaning rank</th><th>Keyword rank</th><th>Fused score</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="fused" id="fused"></div>
+    <p style="margin-top:18px">Adding keyword search moved "right passage in the top 5" from <b>83% to 91%</b>, and correct answers from <b>42 to 45</b> out of 51.</p>
+  </div>
+</section>
+
+<section class="band alt" id="local">
+  <div class="wrap">
+    <h2>Everything runs on your own Mac</h2>
+    <p>No internet, no API keys, no cost. The documents never leave the machine. <b>Ollama</b> is a free app that runs AI models locally and answers requests at <code>localhost:11434</code>.</p>
+    <figure style="margin:18px 0 0">
+      <div class="scroll">
+      <svg viewBox="0 0 860 300" style="width:100%;min-width:560px;height:auto;color:var(--ink)" role="img" aria-label="Inside the Mac: the Python app talks to Ollama for embeddings and answers, and reads and writes ChromaDB files on disk. Nothing crosses the laptop boundary.">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+        <rect x="8" y="8" width="844" height="284" rx="22" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="8 6" opacity=".5"/>
+        <text x="30" y="40" font-size="15" font-weight="700" fill="currentColor">Your Mac</text>
+        <rect x="40" y="110" width="220" height="100" rx="14" fill="#00463c"/>
+        <text x="150" y="152" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">Python app</text>
+        <text x="150" y="176" text-anchor="middle" font-size="13" fill="#e6f5c8">src/rag/ · rag ingest / ask</text>
+        <rect x="560" y="50" width="260" height="120" rx="14" fill="none" stroke="currentColor" stroke-width="2"/>
+        <text x="690" y="80" text-anchor="middle" font-size="17" font-weight="700" fill="currentColor">Ollama</text>
+        <text x="690" y="110" text-anchor="middle" font-size="13" fill="currentColor">nomic-embed-text: text → numbers</text>
+        <text x="690" y="136" text-anchor="middle" font-size="13" fill="currentColor">qwen2.5 7B (4.7 GB): writes answers</text>
+        <rect x="560" y="200" width="260" height="70" rx="14" fill="none" stroke="currentColor" stroke-width="2"/>
+        <text x="690" y="230" text-anchor="middle" font-size="17" font-weight="700" fill="currentColor">ChromaDB</text>
+        <text x="690" y="252" text-anchor="middle" font-size="13" fill="currentColor">files in data/chroma/</text>
+        <path d="M260 140 L556 110" stroke="currentColor" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+        <text x="400" y="112" text-anchor="middle" font-size="13" fill="currentColor">"embed this" / "answer this"</text>
+        <path d="M260 185 L556 230" stroke="currentColor" stroke-width="2" fill="none" marker-start="url(#ah)" marker-end="url(#ah)"/>
+        <text x="400" y="228" text-anchor="middle" font-size="13" fill="currentColor">save / search chunks</text>
+      </svg>
+      </div>
+      <figcaption class="note">Two local services and a folder on disk. Nothing crosses the dashed line.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band" id="code">
+  <div class="wrap">
+    <h2>Where each piece lives in the code</h2>
+    <p>Each step is one small Python file in <code>src/rag/</code>. <b>pipeline.py</b> is the glue that calls them in order. The embedder, store and LLM each follow a small "contract" (a Python <code>Protocol</code>), so you can swap one out, say ChromaDB for another database, by writing one new class. Tests plug in fake versions and run without Ollama.</p>
+    <div class="files" id="files"></div>
+  </div>
+</section>
+
+<section class="band alt" id="eval">
+  <div class="wrap">
+    <h2>45 of 51 test questions answered correctly</h2>
+    <p>You can't judge a RAG system by trying one question and thinking "looks right". The project keeps an exam of <b>51 questions</b>, each with the correct answer, the key facts it must contain, and the exact quote in the documents that proves it. Every change is scored against it.</p>
+    <div class="figs">
+      <div><b>88%</b>answers correct</div>
+      <div><b>91%</b>right passage in the top 5</div>
+      <div><b>5 / 5</b>unanswerable questions refused</div>
+      <div class="warn"><b>0</b>made-up answers, in every run</div>
+    </div>
+    <div class="evals">
+      <div><h3>Correct answers, change by change</h3><div class="hist" id="h1"></div></div>
+      <div><h3>Right passage in the top 5, change by change</h3><div class="hist" id="h2"></div></div>
+    </div>
+    <p class="note" style="margin-top:14px">The dip came from rewriting PDF tables: the AI could finally read tables (table answers 57% → 86%), but many near-identical rows crowded the top 5. Hybrid search won most of it back. Answers from a 7B model vary slightly between runs, so ±2 questions counts as noise.</p>
+  </div>
+</section>
+
+<section class="band" id="next">
+  <div class="wrap">
+    <h2>Phase 1 is done; Phase 2 makes it production-grade</h2>
+    <p>Phase 1 built a readable, hand-written pipeline. Phase 2 adds the pieces a real service needs. The next one, a <b>reranker</b>, is a second, slower and smarter model that re-reads the top ~20 chunks and puts the truly best ones first. That targets most remaining failures.</p>
+    <div class="road">
+      <div class="ok"><em>Done</em><b>Simple RAG</b><span>Load, chunk, embed, store, retrieve, generate, CLI, eval</span></div>
+      <div class="ok"><em>Done</em><b>Hybrid search</b><span>Meaning + keywords, merged by rank</span></div>
+      <div class="next"><em>Next</em><b>Reranker</b><span>Fixes crowding and picks the right line within a record</span></div>
+      <div><em>Planned</em><b>OCR</b><span>Read scanned PDFs</span></div>
+      <div><em>Planned</em><b>Web API</b><span>FastAPI, streaming</span></div>
+      <div><em>Planned</em><b>Ship it</b><span>Docker, monitoring, eval in CI</span></div>
+    </div>
+    <h3 style="margin-top:28px">What still goes wrong (6 of 51)</h3>
+    <div class="twocol" style="margin-top:8px">
+      <div><b>Search misses the passage.</b> Six rows of one plan's benefit table all mention "deductible" and push the answer out (med-02). Or a member has six chunks and the right line isn't picked (rec-08).</div>
+      <div><b>The AI misreads good passages.</b> It finds the right text but drops a detail ("Cantonese"), confuses two people named Kevin, or falls back on a generic $30 copay.</div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="words">
+  <div class="wrap">
+    <h2>Glossary</h2>
+    <div class="gloss" id="gloss"></div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap"><b>RAG-DocQA</b> · Python 3.12, Ollama, ChromaDB, rank-bm25, PyMuPDF. The documents are fictional "Bayview Shield Health Plans" files: 7 files → 36 pages and sections → 266 chunks.</div>
+</footer>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const REFUSAL = "I don't know based on the provided documents.";
+
+/* ---------- pipeline stages ---------- */
+const LANES = {
+  I: [
+    {id:'files', name:'Your documents', sub:'data/raw/', file:['data/raw/'],
+     what:'Seven fictional Bayview Shield health-plan files: three plan guides as PDFs (full of tables) and four text files (member records, policy handbook, provider directory, department directory).',
+     like:'The books delivered to the library.',
+     i:'bayview_medical_plans_guide.pdf\nbayview_dental_plans_guide.pdf\nbayview_vision_plans_guide.pdf\nbayview_member_policy_records.txt\n… 3 more', o:'7 files ready to read'},
+    {id:'loader', name:'Loader', sub:'reads text out', file:['loaders.py'],
+     what:'Pulls plain text out of each file. A PDF becomes one Document per page, so answers can say "page 8". Tables are rewritten so every value carries its column name. Repeated page headers and footers are removed, and big bold lines become headings. Scanned PDFs (pictures of text) are skipped with a reason.',
+     like:'Typing out every page cleanly, and labelling it with the book and page number.',
+     i:'medical plans PDF, page 2:\na premium table drawn with lines and columns',
+     o:"Document(\n  source='bayview_medical_plans_guide.pdf',\n  page=2,\n  text='Coverage tier: Family | Essential Bronze HMO: $867 | Value Silver HMO: $1,236 …')"},
+    {id:'chunker', name:'Chunker', sub:'cuts into pieces', file:['chunking.py'],
+     what:'Cuts every Document into chunks of about 800 characters, at the most natural break that fits: paragraph, then line, sentence, word. Each chunk keeps its labels: file, page, section heading, and for member records whose record it is.',
+     like:'Cutting books into index cards, each stamped with where it came from.',
+     i:'Priya Natarajan’s member record (one long section)',
+     o:"Chunk(\n  source='bayview_member_policy_records.txt',\n  section_context='Member ID: M100234 | Subscriber: Priya Natarajan',\n  text='* Deductible: $2,140 met of $3,500. Remaining: $1,360. …')"},
+    {id:'embedder', name:'Embedder', sub:'text → numbers', file:['embeddings.py'],
+     what:'Sends each chunk to nomic-embed-text (in Ollama) and gets back 768 numbers that describe its meaning. Similar meanings get similar numbers. Chunks get a "search_document:" prefix and questions a "search_query:" prefix, because the model was trained that way.',
+     like:'Giving every index card coordinates on a map of meaning.',
+     i:"'search_document: Member ID: M100234 | … Deductible: $2,140 met of $3,500 …'",
+     o:'[0.021, -0.113, 0.087, 0.004, … 768 numbers]'},
+    {id:'store', name:'Vector store', sub:'ChromaDB on disk', file:['store.py'],
+     what:'Saves every chunk’s text, numbers and labels in data/chroma/. Later it quickly finds the chunks whose numbers are closest to a question’s. Each file gets a fingerprint, so running ingest again only redoes files that changed.',
+     like:'The library shelves plus the catalogue.',
+     i:'266 chunks + 266 lists of 768 numbers', o:'data/chroma/ (reused by every question)'}
+  ],
+  Q: [
+    {id:'question', name:'Question', sub:'you ask', file:['cli.py','pipeline.py'],
+     what:'You type a question in the terminal. pipeline.py runs the steps that follow, in order.',
+     like:'A visitor walks up to the library desk.',
+     i:'uv run rag ask "How much of the in network deductible does member M100234 have remaining?"', o:'the question text'},
+    {id:'vector', name:'Meaning search', sub:'vector, top 20', file:['retriever.py','store.py'],
+     what:'Turns the question into 768 numbers with the same embedder, and asks Chroma for the 20 chunks closest in meaning. Great with different wording, weak on exact codes like M100234.',
+     like:'Asking a librarian who understands what you mean, even when you use the wrong words.',
+     i:'question → [0.044, -0.090, …]', o:'20 chunks, ranked by closeness of meaning'},
+    {id:'keyword', name:'Keyword search', sub:'BM25, top 20', file:['keyword.py'],
+     what:'Splits the question into words (m100234, deductible, remaining…) and scores the chunks that contain them. Rare words count more. Great with IDs, names and numbers; misses synonyms.',
+     like:'Ctrl+F over every card, where rare words count extra.',
+     i:'["network", "deductible", "m100234", "remaining"]', o:'20 chunks, ranked by matching words'},
+    {id:'rrf', name:'Merge', sub:'rank fusion → top 8', file:['keyword.py','retriever.py'],
+     what:'Reciprocal rank fusion: each chunk scores 1/(60 + its rank) from each list, added together. Only positions are used, so the two different scoring scales never need comparing. The top 8 go forward.',
+     like:'Two judges each rank the contestants; whoever both rank highly wins.',
+     i:'two lists of 20', o:'8 chunks, best first'},
+    {id:'check', name:'Off-topic check', sub:'best match < 0.55?', file:['retriever.py'],
+     what:'If even the best meaning match scores below 0.55, the question is about something else entirely. The system says "I don’t know" at once and never calls the AI. This only catches clearly off-topic questions; on-topic ones the documents can’t answer pass, and the prompt handles those.',
+     like:'The librarian says "we don’t have books on that" without searching the shelves.',
+     i:'best meaning score, e.g. 0.49 or 0.76', o:'continue, or refuse in about 0.2 seconds'},
+    {id:'prompt', name:'Prompt', sub:'rules + passages', file:['prompts.py'],
+     what:'Builds the message for the AI: the rules (use only these passages, cite by number, otherwise give the fixed "I don’t know" sentence), the 8 passages numbered [1]–[8] with their source and whose record they are, then the question.',
+     like:'Handing a student the exam question plus the only pages they may use.',
+     i:'8 chunks + question',
+     o:'Rules: use ONLY the numbered passages…\n[1] Source: … | About: …\n…\n[8] …\nQuestion: …'},
+    {id:'llm', name:'LLM writes', sub:'qwen2.5 7B', file:['generator.py'],
+     what:'qwen2.5:7b-instruct, running in Ollama, reads the prompt and writes the answer word by word (streaming). Temperature 0.1 keeps it focused. It takes about 13 to 22 seconds on this Mac.',
+     like:'The student writes the answer, quoting page numbers.',
+     i:'the full prompt (up to 8,192 tokens)', o:'"…$1,360 remaining … [4]."'},
+    {id:'cites', name:'Citations', sub:'[n] → file, page', file:['prompts.py'],
+     what:'Finds every [n] in the answer and maps it back to a real file and page. Numbers that don’t exist, like [12], are dropped, so every citation points to a real passage.',
+     like:'Checking the footnotes actually point somewhere.',
+     i:'"… remaining [4]."', o:'[4] bayview_member_policy_records.txt'}
+  ]
+};
+const ALL = [...LANES.I, ...LANES.Q];
+
+/* ---------- walkthrough questions ---------- */
+const QS = [
+  {label:'A member’s deductible', tag:'needs keyword search',
+   q:'How much of the in network deductible does member M100234 have remaining?', kind:'ok', top:0.76,
+   chunks:[
+     {t:'What a deductible is', s:'member policy handbook', vr:1, kr:4, kw:'deductible'},
+     {t:'Value Silver HMO: deductible row', s:'medical plans guide, p.8', vr:2, kr:6, kw:'deductible, network'},
+     {t:'Choice Gold PPO: deductible row', s:'medical plans guide', vr:3, kr:9, kw:'deductible'},
+     {t:'Essential Bronze HMO: deductible row', s:'medical plans guide', vr:4, kr:null},
+     {t:'Priya Natarajan (M100234): deductible and out of pocket', s:'member policy records', vr:17, kr:1, kw:'m100234, deductible, remaining', goal:true},
+     {t:'Priya Natarajan (M100234): recent claims', s:'member policy records', vr:null, kr:2, kw:'m100234'}
+   ],
+   answer:'Member M100234 has $1,360 of the in-network deductible remaining: $2,140 met of $3,500 [N].',
+   lesson:'<b>Meaning search ranked the right record 17th</b>, because to the embedder "M100234" is just a code. Keyword search ranked it 1st. Merged, it makes the top 8 and the answer is correct. Hybrid search fixed exactly this question.'},
+  {label:'A table lookup', tag:'reading a PDF table',
+   q:'What is the monthly family premium for the Value Silver HMO?', kind:'ok', top:0.81,
+   chunks:[
+     {t:'Monthly premiums by coverage tier (table)', s:'medical plans guide, p.2', vr:1, kr:1, kw:'monthly, family, premium, value, silver', goal:true},
+     {t:'Value Silver HMO at a glance (table)', s:'medical plans guide, p.8', vr:2, kr:2, kw:'monthly, premium, value, silver', goal:true},
+     {t:'Essential Bronze HMO at a glance', s:'medical plans guide', vr:3, kr:5, kw:'monthly, premium'},
+     {t:'Paying your premium', s:'member policy handbook', vr:5, kr:3, kw:'premium, monthly'},
+     {t:'Dental plan premiums', s:'dental plans guide', vr:4, kr:null}
+   ],
+   answer:'The Value Silver HMO family premium is $1,236 per month [N].',
+   lesson:'The loader rewrote the table so every value carries its column name: <b>"Coverage tier: Family | Essential Bronze HMO: $867 | Value Silver HMO: $1,236"</b>. Raw table text comes out scrambled, and a small AI mixes up columns. This change raised table answers from 57% to 86%.'},
+  {label:'Two documents at once', tag:'multi-document',
+   q:'What would Priya Natarajan pay for a specialist visit?', kind:'ok', top:0.74,
+   chunks:[
+     {t:'Priya Natarajan (M100234): plan and coverage', s:'member policy records', vr:1, kr:1, kw:'priya, natarajan', goal:true},
+     {t:'Priya Natarajan (M100234): recent claims', s:'member policy records', vr:2, kr:2, kw:'priya, natarajan, specialist'},
+     {t:'Referrals for specialist care', s:'member policy handbook', vr:3, kr:5, kw:'specialist, visit'},
+     {t:'Value Silver HMO: specialist visit row', s:'medical plans guide, p.8', vr:8, kr:4, kw:'specialist, visit', goal:true},
+     {t:'Provider directory: specialists', s:'provider directory', vr:4, kr:null},
+     {t:'Choice Gold PPO: specialist visit row', s:'medical plans guide', vr:6, kr:null}
+   ],
+   answer:'Priya is on the Value Silver HMO [A]. On that plan a specialist visit is a $70 copay, and she needs a referral from her primary care physician first [B].',
+   lesson:'This needs <b>two passages from two documents</b>: her record says <i>which plan</i>, the plan guide says <i>what that plan charges</i>. Both must make the top 8. The 7B model sometimes still answers with a generic $30 copay instead, which is a known open issue.'},
+  {label:'Not in the documents', tag:'should refuse',
+   q:'Who is the CEO of Bayview Shield Health Plans?', kind:'refuse', top:0.75,
+   chunks:[
+     {t:'Department heads and contacts', s:'department directory', vr:1, kr:3, kw:'bayview'},
+     {t:'Contacting Bayview Shield', s:'member policy handbook', vr:2, kr:1, kw:'bayview, shield, health, plans'},
+     {t:'Member Services department', s:'department directory', vr:3, kr:2, kw:'bayview, shield'}
+   ],
+   answer:REFUSAL,
+   lesson:'The best match scored 0.75, so this <b>looked on-topic and passed the check</b>; similarity scores can’t tell "related" from "answerable". The AI read all 8 passages, found no CEO, and gave the fixed refusal sentence, as rule 4 of the prompt says. Unanswerable questions were refused 5 out of 5 times in every test run.'},
+  {label:'Completely off-topic', tag:'stopped early',
+   q:'What is the capital of France?', kind:'off', top:0.51,
+   chunks:[
+     {t:'Hospital addresses', s:'provider directory', vr:1, kr:null},
+     {t:'Care when travelling out of area', s:'member policy handbook', vr:2, kr:null}
+   ],
+   answer:REFUSAL,
+   lesson:'The best match scored only <b>0.51, below the 0.55 floor</b>, so the system refused in about 0.2 seconds <b>without calling the AI at all</b>. Fast, and nothing for the AI to invent.'}
+];
+const STEPS = ['Question','Meaning search','Keyword search','Merge','Off-topic check','Prompt','Answer'];
+const rrfScore = (vr, kr) => (vr ? 1/(60+vr) : 0) + (kr ? 1/(60+kr) : 0);
+
+/* ---------- state ---------- */
+const SAMPLE = `Member ID: M100234 | Subscriber: Priya Natarajan
+Plan: Value Silver HMO | Coverage tier: Family
+
+Accumulators for the plan year are updated nightly from processed claims. Amounts pending review are not included until the claim is finalized.
+* Deductible: $2,140 met of $3,500. Remaining: $1,360.
+* Out of pocket: $2,980 met of $8,000. Remaining: $5,020.
+
+Recent claims: An MRI of the left knee was processed in March and applied to the deductible. A specialist visit with a referral from the primary care physician was billed as a $70 copay. A prescription for a Tier 2 drug was filled at a network pharmacy and billed at the Tier 2 copay.
+
+Prior authorization: A request for physical therapy beyond 20 visits is under review. The member was asked to try a home exercise program first, as required by the step therapy rule.`;
+const RRF0 = [
+  {t:'Priya’s record: deductible line', vr:17, kr:1},
+  {t:'Handbook: what a deductible is', vr:1, kr:4},
+  {t:'Bronze HMO deductible row', vr:2, kr:null},
+  {t:'Glossary: deductible', vr:5, kr:12}
+];
+let S = {stage:'loader', q:0, step:0, text:SAMPLE, size:300, ov:80, ctx:true, mq:0, ranks:RRF0.map(r=>[r.vr,r.kr])};
+
+/* ---------- hero ---------- */
+function flowHTML(lane){
+  return LANES[lane].map((s,i)=>(i?'<span class="arr" aria-hidden="true">→</span>':'')+
+    `<button class="st" data-st="${s.id}" aria-pressed="false"><b>${esc(s.name)}</b><small>${esc(s.sub)}</small></button>`).join('');
+}
+function showStage(id){
+  S.stage = id;
+  const s = ALL.find(x=>x.id===id) || ALL[1];
+  document.querySelectorAll('.st').forEach(b=>b.setAttribute('aria-pressed', b.dataset.st===s.id));
+  $('#detail').innerHTML = `<div><h3>${esc(s.name)}</h3><div class="like">${esc(s.like)}</div><p>${esc(s.what)}</p><div>${s.file.map(f=>`<span class="file">${esc(f)}</span>`).join('')}</div></div>
+   <div><p class="io-l">Goes in</p><pre class="io">${esc(s.i)}</pre><div class="down" aria-hidden="true">↓</div><p class="io-l">Comes out</p><pre class="io">${esc(s.o)}</pre></div>`;
+}
+let timer = null;
+function play(lane){
+  clearTimeout(timer);
+  const list = LANES[lane]; let i = 0;
+  const tick = () => { showStage(list[i].id); i++; if(i<list.length) timer = setTimeout(tick, 2600); };
+  tick();
+}
+
+/* ---------- walkthrough ---------- */
+function fused(Q){
+  return Q.chunks.map(c=>({...c, f:rrfScore(c.vr,c.kr)})).sort((a,b)=>b.f-a.f);
+}
+function rankList(items, key, extra){
+  return '<ol class="rank">'+items.map(c=>`<li class="${c.goal?'goal':''}"><span class="n">#${c[key]}</span><span>${esc(c.t)}<span class="src">${esc(c.s)}</span></span><span class="tag">${extra(c)}</span></li>`).join('')+'</ol>';
+}
+function stepSkipped(Q, i){ return Q.kind==='off' && i>=5; }
+function renderSim(){
+  const Q = QS[S.q];
+  $('#picker').innerHTML = QS.map((x,i)=>`<button class="qbtn" data-q="${i}" aria-pressed="${i===S.q}">${esc(x.label)}<small>${esc(x.tag)}</small></button>`).join('');
+  $('#steps').innerHTML = STEPS.map((n,i)=>`<button class="sbtn${i<S.step?' done':''}${stepSkipped(Q,i)?' skip':''}" data-step="${i}"${i===S.step?' aria-current="step"':''}><i>${i+1}</i>${esc(n)}</button>`).join('');
+  $('#back').disabled = S.step===0;
+  $('#next').textContent = S.step===STEPS.length-1 ? 'Try another question ↺' : 'Next →';
+  const F = fused(Q);
+  let h = '';
+  switch(S.step){
+    case 0:
+      h = `<h3>A question arrives</h3><div class="bubble">${esc(Q.q)}</div><p>The system knows nothing yet. Next it searches the library <b>two ways at once</b>: by meaning, and by exact words.</p>`; break;
+    case 1: {
+      const v = Q.chunks.filter(c=>c.vr).sort((a,b)=>a.vr-b.vr);
+      h = `<h3>Meaning search</h3><p>The question becomes 768 numbers, and Chroma returns the chunks closest in meaning (top 20; a few shown).</p>`+
+        rankList(v,'vr',c=>c.vr>8?'far down':'')+
+        (Q.kind==='off'?'<p>Nothing here is really about France. These are just the "least unrelated" chunks.</p>':
+         v.some(c=>c.goal&&c.vr>8)?'<p>The chunk with the answer (outlined) is <b>far down the list</b>. Meaning search alone would hide it.</p>':'<p>The outlined chunk holds the answer.</p>');
+      break; }
+    case 2: {
+      const k = Q.chunks.filter(c=>c.kr).sort((a,b)=>a.kr-b.kr);
+      h = `<h3>Keyword search (BM25)</h3><p>Chunks that share the question’s words, with rare words counting more. Matching words shown on the right.</p>`+
+        (k.length? rankList(k,'kr',c=>esc(c.kw||'')) : '<p class="verdict stop">No chunk shares any meaningful word with the question.</p>');
+      break; }
+    case 3:
+      h = `<h3>Merge: reciprocal rank fusion</h3><p>Each chunk scores <code>1/(60+meaning rank) + 1/(60+keyword rank)</code>. The top 8 go forward. Bar length = fused score.</p><ol class="rank">`+
+        F.map((c,i)=>`<li class="${c.goal?'goal':''}"><span class="n">#${i+1}</span><span>${esc(c.t)}<span class="src">meaning #${c.vr??'–'} · keyword #${c.kr??'–'}</span><div class="bar" style="width:${(c.f/0.033*100).toFixed(0)}%"></div></span><span class="tag">${c.f.toFixed(4)}</span></li>`).join('')+'</ol>';
+      break;
+    case 4: {
+      const pass = Q.top>=0.55, pct = Math.min(100, Math.max(0, (Q.top-0.3)/0.6*100));
+      const fl = (0.55-0.3)/0.6*100;
+      h = `<h3>Off-topic check</h3><p>Is the <b>best meaning match</b> at least 0.55? Below that, the question isn’t about these documents.</p>
+        <div class="gauge" style="background:linear-gradient(90deg,var(--coral) 0 ${fl}%,var(--acc) ${fl}% 100%)"><span class="floor" style="left:${fl}%">floor 0.55</span><div class="mark" style="left:calc(${pct}% - 2px)"><span>${Q.top.toFixed(2)}</span></div></div>
+        <div class="verdict ${pass?'go':'stop'}">${pass?'On-topic: continue to the AI.':'Off-topic: answer "'+esc(REFUSAL)+'" now. The AI is never called.'}</div>`+
+        (Q.kind==='refuse'?'<p style="margin-top:12px">Note: this question can’t be answered from the documents, yet it passes. Similarity only measures "related", not "answerable". The prompt must handle it.</p>':'');
+      break; }
+    case 5:
+      if(Q.kind==='off'){ h = '<h3>Prompt</h3><p class="verdict stop">Skipped. The off-topic check already answered, so no prompt is built.</p>'; break; }
+      h = `<h3>Building the prompt</h3><p>Rules, then numbered passages, then the question. This is the entire "open book" the AI may use.</p><div class="prompt"><span class="r">You are a customer support assistant…
+Rules:
+1. Use ONLY the numbered context passages. Do not guess.
+2. Cite passages with their numbers, e.g. [1] or [2][3].
+4. If no passage contains the answer, reply exactly:
+   "${esc(REFUSAL)}"
+6. A passage marked "About:" belongs to that person only.
+7. Copy numbers, names and IDs exactly.</span>
+
+`+F.slice(0,8).map((c,i)=>`<span class="p">[${i+1}] Source: ${esc(c.s)}${/Priya/.test(c.t)?' | About: Member ID: M100234 | Subscriber: Priya Natarajan':''}</span>\n    ${esc(c.t)} …`).join('\n')+
+        `\n    … up to 8 passages\n\nQuestion: ${esc(Q.q)}</div>`;
+      break;
+    case 6: {
+      const idx = F.map((c,i)=>c.goal?i+1:0).filter(Boolean);
+      let a = esc(Q.answer);
+      a = a.replace('[N]', idx.map(n=>`<sup>[${n}]</sup>`).join('')).replace('[A]', `<sup>[${idx[0]}]</sup>`).replace('[B]', `<sup>[${idx[1]}]</sup>`);
+      const cites = Q.kind==='ok' ? '<ul class="cites">'+idx.map(n=>`<li><span class="cite">[${n}]</span> ${esc(F[n-1].s)} · ${esc(F[n-1].t)}</li>`).join('')+'</ul>' : '';
+      h = `<h3>${Q.kind==='ok'?'The answer, with citations':'The answer: a refusal'}</h3><div class="answer ${Q.kind==='ok'?'':'refuse'}">${a}</div>${cites}<div class="lesson">${Q.lesson}</div>`;
+      break; }
+  }
+  $('#pane').innerHTML = h;
+}
+
+/* ---------- chunker ---------- */
+function units(p, size){
+  if(p.length<=size) return [{t:p, sep:' '}];
+  const out = [];
+  p.split('\n').forEach((line, li)=>{
+    const sep = li ? '\n' : ' ';
+    if(line.length<=size){ out.push({t:line, sep}); return; }
+    line.split(/(?<=[.!?])\s+/).forEach((s, si)=>{
+      const sp = si ? ' ' : sep;
+      if(s.length<=size){ out.push({t:s, sep:sp}); return; }
+      let cur = '';
+      s.split(' ').forEach(w=>{ if(cur && (cur+' '+w).length>size){ out.push({t:cur, sep:out.length&&!cur?sp:' '}); cur = w; } else cur = cur ? cur+' '+w : w; });
+      if(cur) out.push({t:cur, sep:' '});
+    });
+  });
+  return out;
+}
+function tail(text, n){
+  if(n<=0) return '';
+  let s = text.slice(-n);
+  const m = s.match(/[.!?]\s+|\n/);
+  if(m) s = s.slice(m.index + m[0].length);
+  else { const k = s.indexOf(' '); s = k<0 ? '' : s.slice(k+1); }
+  return s.trim();
+}
+function chunkText(text, size, ov){
+  const paras = text.split(/\n\s*\n/).map(p=>p.trim()).filter(Boolean);
+  const pieces = [];
+  paras.forEach((p, pi)=>units(p, size).forEach(u=>pieces.push({...u, pi})));
+  const chunks = []; let cur = null;
+  pieces.forEach(pc=>{
+    if(!cur){ cur = {ov:'', text:pc.t, pi:pc.pi, first:pc.pi}; return; }
+    const sep = pc.pi===cur.pi ? pc.sep : '\n\n';
+    const len = (cur.ov ? cur.ov.length+1 : 0) + cur.text.length + sep.length + pc.t.length;
+    if(len<=size){ cur.text += sep + pc.t; cur.pi = pc.pi; return; }
+    chunks.push(cur);
+    let o = pc.pi===cur.pi ? tail(cur.text, ov) : '';
+    if(o.length + 1 + pc.t.length > size) o = '';
+    cur = {ov:o, text:pc.t, pi:pc.pi, first:pc.pi};
+  });
+  if(cur) chunks.push(cur);
+  return {chunks, paras};
+}
+function renderChunks(){
+  $('#osize').textContent = S.size + ' chars';
+  $('#oov').textContent = S.ov + ' chars';
+  const {chunks, paras} = chunkText(S.text, S.size, S.ov);
+  const lead = (paras[0]||'').split('\n').filter(l=>/^[A-Z][\w ]{1,30}:\s/.test(l)).slice(0,2);
+  const leadTxt = lead.join(' | ');
+  $('#cstat').textContent = `${S.text.length} characters → ${chunks.length} chunk${chunks.length===1?'':'s'}`;
+  $('#chunks').innerHTML = chunks.map((c,i)=>{
+    const full = (c.ov?c.ov+' ':'') + c.text;
+    const about = S.ctx && i>0 && leadTxt && !full.includes(lead[0]) ? `<span class="about">About: ${esc(leadTxt)}</span>` : '';
+    return `<article class="chunk"><header><b>Chunk ${i+1}</b><span>${full.length} chars${c.ov?' · '+c.ov.length+' overlap':''}</span></header>${about}<pre>${c.ov?'<mark>'+esc(c.ov)+'</mark> ':''}${esc(c.text)}</pre></article>`;
+  }).join('');
+}
+
+/* ---------- meaning map ---------- */
+const PTS = [
+  {t:'annual deductible', x:16, y:22, g:'Costs'},
+  {t:'out-of-pocket maximum', x:30, y:14},
+  {t:'monthly family premium', x:34, y:30},
+  {t:'specialist visit copay', x:20, y:38},
+  {t:'dental cleanings', x:72, y:16, g:'Dental'},
+  {t:'orthodontics for children', x:84, y:28},
+  {t:'hospitals in the HMO network', x:68, y:70, g:'Providers'},
+  {t:'doctors who speak Cantonese', x:84, y:80},
+  {t:'accepting new patients', x:62, y:86},
+  {t:'appeal after a denial', x:14, y:70, g:'Appeals'},
+  {t:'180-day filing deadline', x:24, y:84},
+  {t:'prior authorization', x:34, y:66}
+];
+const MQ = [
+  {t:'How much do I owe before the plan pays?', x:22, y:26, msg:'No shared words with "annual deductible", yet it lands right next to it. That’s what meaning search is for.'},
+  {t:'My claim was rejected. What can I do?', x:22, y:74, msg:'"Rejected" and "denial" are different words with the same meaning, so it lands in the appeals corner.'},
+  {t:'Can my kid get braces?', x:80, y:22, msg:'"Braces" finds "orthodontics". Keyword search alone would miss this.'},
+  {t:'Deductible left for member M100234?', x:19, y:25, msg:'It lands near deductibles in general, but the map has no idea <b>whose</b>. Every member’s deductible looks the same. That’s why keyword search is added.', warn:true},
+  {t:'What is the capital of France?', x:52, y:50, msg:'Nothing is close. The best match is weak, so the off-topic check refuses without calling the AI.', warn:true}
+];
+const svgNS = 'http://www.w3.org/2000/svg';
+function drawMap(){
+  const svg = $('#map'); const W = svg.clientWidth || 600; const H = Math.max(320, Math.round(W*0.68));
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
+  const pad = 26, X = x => pad + x/100*(W-2*pad), Y = y => pad + y/100*(H-2*pad);
+  const q = MQ[S.mq];
+  const d = PTS.map(p=>({...p, d:Math.hypot(p.x-q.x, p.y-q.y)})).sort((a,b)=>a.d-b.d);
+  const near = q.warn && /France/.test(q.t) ? [] : d.slice(0,3);
+  const small = W < 480;
+  let h = '';
+  PTS.filter(p=>p.g).forEach(p=>{ h += `<text x="${X(p.x)}" y="${Y(p.y)-26}" font-size="13" font-weight="700" fill="var(--mute)">${esc(p.g)}</text>`; });
+  near.forEach(p=>{ h += `<line x1="${X(q.x)}" y1="${Y(q.y)}" x2="${X(p.x)}" y2="${Y(p.y)}" stroke="var(--acc)" stroke-width="2.5" stroke-dasharray="5 4"/>`; });
+  PTS.forEach(p=>{
+    const on = near.includes(p) || near.some(n=>n.t===p.t);
+    const anchor = p.x>60 ? 'end' : 'start', dx = p.x>60 ? -10 : 10;
+    h += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${on?8:6}" fill="${on?'var(--acc)':'var(--mute)'}"/>`;
+    h += `<text x="${X(p.x)+dx}" y="${Y(p.y)+4}" text-anchor="${anchor}" font-size="${small?12:13}" fill="var(--ink)" font-weight="${on?600:400}">${esc(p.t)}</text>`;
+  });
+  h += `<circle cx="${X(q.x)}" cy="${Y(q.y)}" r="11" fill="${q.warn?'var(--coral)':'#00463c'}" stroke="var(--bg)" stroke-width="3"/><text x="${X(q.x)}" y="${Y(q.y)+4}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">?</text>`;
+  svg.innerHTML = h;
+  $('#near').innerHTML = `<b>${esc(q.t)}</b>` + (near.length ? '<ol>'+near.map(p=>`<li>${esc(p.t)} <span class="note">· closeness ${(1-p.d/120).toFixed(2)}</span></li>`).join('')+'</ol>' : '<p class="note" style="margin:6px 0 0">No neighbours nearby.</p>') + `<p style="margin:10px 0 0">${q.msg}</p>`;
+}
+
+/* ---------- rrf calculator ---------- */
+function opts(v){ let o = `<option value=""${v?'':' selected'}>not found</option>`; for(let i=1;i<=20;i++) o += `<option value="${i}"${v===i?' selected':''}>#${i}</option>`; return o; }
+function renderRRF(){
+  $('#rrf tbody').innerHTML = RRF0.map((r,i)=>{
+    const [vr,kr] = S.ranks[i];
+    return `<tr><td>${esc(r.t)}</td><td><select id="vr${i}" data-i="${i}" data-k="0" aria-label="Meaning rank for ${esc(r.t)}">${opts(vr)}</select></td><td><select id="kr${i}" data-i="${i}" data-k="1" aria-label="Keyword rank for ${esc(r.t)}">${opts(kr)}</select></td><td class="mono" id="fs${i}"></td></tr>`;
+  }).join('');
+  updateRRF();
+}
+function updateRRF(){
+  const rows = RRF0.map((r,i)=>{ const [vr,kr] = S.ranks[i]; return {t:r.t, vr, kr, f:rrfScore(vr,kr)}; });
+  rows.forEach((r,i)=>{ $('#fs'+i).textContent = (r.vr?`1/${60+r.vr}`:'0') + ' + ' + (r.kr?`1/${60+r.kr}`:'0') + ' = ' + r.f.toFixed(4); });
+  const max = Math.max(...rows.map(r=>r.f), 0.0001);
+  $('#fused').innerHTML = '<h3 style="margin:0">Merged order</h3>' + [...rows].sort((a,b)=>b.f-a.f).map((r,i)=>`<div class="frow"><span class="n">${i+1}</span><div><div class="t">${esc(r.t)}<span>${r.f.toFixed(4)}</span></div><div class="bar" style="width:${(r.f/max*100).toFixed(0)}%"></div></div></div>`).join('');
+}
+
+/* ---------- static lists ---------- */
+const FILES = [
+  ['Shared building blocks', [['models.py','The shapes of data: Document and Chunk'],['config.py','Every setting in one place, overridable from .env']]],
+  ['Job 1 · Ingest', [['loaders.py','Reads PDF, TXT and Markdown into text'],['chunking.py','Cuts text into labelled chunks'],['embeddings.py','Text → 768 numbers via Ollama'],['store.py','Saves and searches chunks in ChromaDB']]],
+  ['Job 2 · Query', [['keyword.py','BM25 keyword search and rank merging'],['retriever.py','Runs both searches, merges, off-topic check'],['prompts.py','Writes the AI’s instructions; reads its [n] citations'],['generator.py','Talks to the LLM, streams the answer']]],
+  ['Glue and tools', [['pipeline.py','Connects the steps: ingest() and ask()'],['cli.py','The commands: rag ingest, rag ask, rag status'],['evaluation.py','Grades answers automatically'],['eval/','The 51-question exam and the scripts that run it']]]
+];
+const H1 = [['Baseline prompt',76],['No hedging, full details',78],['Better overlap + prompt',82],['Neutral role',80],['PDF tables readable',82],['Hybrid search',88]];
+const H2 = [['Baseline',85],['"About" labels',87],['Better overlap',87],['PDF tables',80],['Table captions',83],['Hybrid search',91]];
+const GLOSS = [
+  ['RAG','Retrieval-Augmented Generation. Find relevant passages first, then have an AI answer from them.'],
+  ['LLM','Large Language Model: an AI that writes text. Here, qwen2.5 with 7 billion parameters.'],
+  ['Embedding','A list of numbers (768 here) that captures what a text means. Similar meaning, similar numbers.'],
+  ['Vector','Another name for that list of numbers.'],
+  ['Vector store','A database that quickly finds the stored vectors closest to a given one. Here, ChromaDB.'],
+  ['Chunk','A small piece of a document, about 800 characters, with labels saying where it came from.'],
+  ['BM25','A classic keyword-search score. Rewards matching words, rare words more, and long chunks slightly less.'],
+  ['RRF','Reciprocal rank fusion. Merges ranked lists using only positions: 1/(60 + rank), summed.'],
+  ['Prompt','The full message sent to the LLM: rules, passages and the question.'],
+  ['Citation','A [n] in the answer that points back to the file and page it came from.'],
+  ['Hallucination','When an AI confidently states something that isn’t true or isn’t in its sources.'],
+  ['Ollama','A free app that runs AI models on your own computer.'],
+  ['Temperature','How random the LLM’s word choices are. 0.1 is low: focused, nearly repeatable.'],
+  ['Ingest','Preparing documents: load, chunk, embed, store. Done once, ahead of time.'],
+  ['Hit@5','How often the passage with the answer is among the top 5 search results.']
+];
+
+/* ---------- init ---------- */
+function init(){
+  $('#flowI').innerHTML = flowHTML('I');
+  $('#flowQ').innerHTML = flowHTML('Q');
+  showStage(S.stage);
+  document.querySelectorAll('.st').forEach(b=>b.addEventListener('click', ()=>{ clearTimeout(timer); showStage(b.dataset.st); }));
+  $('#playI').addEventListener('click', ()=>play('I'));
+  $('#playQ').addEventListener('click', ()=>play('Q'));
+
+  renderSim();
+  $('#picker').addEventListener('click', e=>{ const b = e.target.closest('[data-q]'); if(!b) return; S.q = +b.dataset.q; S.step = 0; renderSim(); });
+  $('#steps').addEventListener('click', e=>{ const b = e.target.closest('[data-step]'); if(!b) return; S.step = +b.dataset.step; renderSim(); });
+  $('#back').addEventListener('click', ()=>{ if(S.step>0){ S.step--; renderSim(); } });
+  $('#next').addEventListener('click', ()=>{ if(S.step<STEPS.length-1) S.step++; else { S.q = (S.q+1)%QS.length; S.step = 0; } renderSim(); });
+
+  $('#ctext').value = S.text; $('#csize').value = S.size; $('#cov').value = S.ov; $('#cctx').checked = S.ctx;
+  $('#ctext').addEventListener('input', e=>{ S.text = e.target.value; renderChunks(); });
+  $('#csize').addEventListener('input', e=>{ S.size = +e.target.value; renderChunks(); });
+  $('#cov').addEventListener('input', e=>{ S.ov = +e.target.value; renderChunks(); });
+  $('#cctx').addEventListener('change', e=>{ S.ctx = e.target.checked; renderChunks(); });
+  renderChunks();
+
+  $('#mq').innerHTML = MQ.map((q,i)=>`<button data-m="${i}" aria-pressed="${i===S.mq}">${esc(q.t)}</button>`).join('');
+  $('#mq').addEventListener('click', e=>{ const b = e.target.closest('[data-m]'); if(!b) return; S.mq = +b.dataset.m; document.querySelectorAll('#mq button').forEach(x=>x.setAttribute('aria-pressed', x===b)); drawMap(); });
+  const mapRO = new ResizeObserver(drawMap); mapRO.observe($('#map'));
+
+  renderRRF();
+  $('#rrf').addEventListener('change', e=>{ const s = e.target; if(s.tagName!=='SELECT') return; S.ranks[+s.dataset.i][+s.dataset.k] = s.value ? +s.value : null; updateRRF(); });
+
+  $('#files').innerHTML = FILES.map(([g,fs])=>`<div class="grp"><h3>${esc(g)}</h3><dl>${fs.map(([f,d])=>`<dt>${esc(f)}</dt><dd>${esc(d)}</dd>`).join('')}</dl></div>`).join('');
+  const hist = (rows, unit) => rows.map(([l,v],i)=>`<div class="hrow${i===rows.length-1?' now':''}${unit==='dip'&&l==='PDF tables'?' dip':''}"><span>${esc(l)}</span><div class="track"><div class="fill" style="width:${v}%"></div></div><b>${v}%</b></div>`).join('');
+  $('#h1').innerHTML = hist(H1);
+  $('#h2').innerHTML = hist(H2,'dip');
+  $('#gloss').innerHTML = GLOSS.map(([t,d])=>`<details><summary>${esc(t)}</summary><p>${esc(d)}</p></details>`).join('');
+
+  window.claude?.hot?.snapshot?.(()=>S);
+}
+const start = d => {
+  if(d && typeof d==='object' && d.ranks && Array.isArray(d.ranks) && d.ranks.length===RRF0.length) S = {...S, ...d};
+  else if(d && typeof d==='object') { const {ranks, ...rest} = d; S = {...S, ...rest}; }
+  if(!QS[S.q]) S.q = 0; if(!MQ[S.mq]) S.mq = 0; if(typeof S.text!=='string') S.text = SAMPLE;
+  init();
+};
+const hot = window.claude?.hot;
+if(hot?.ready) hot.ready(start); else start(hot?.data ?? {});
+}
+</script>
+</body>
+</html>
